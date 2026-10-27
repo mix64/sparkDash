@@ -235,6 +235,20 @@ describe("which card is serving", () => {
       expect([...r.serving].sort()).toEqual(["a", "c"]);
       expect(r.unclaimedPorts).toEqual([]);
     });
+
+    it("gives a shared port to the card whose served model id it reports, running or not", () => {
+      const named = [{ ...launcher("a", "A"), modelId: "m-a" }, { ...launcher("b", "B"), modelId: "m-b" }, launcher("c", "C")];
+      const r = attributeServing(named, { a: "running", b: "stopped", c: "stopped" }, live(8000), () => "m-b");
+      expect([...r.serving]).toEqual(["b"]);
+      expect(r.unclaimedPorts).toEqual([]);
+    });
+
+    it("never gives a port to a card that names another model id", () => {
+      const alone = [{ ...launcher("a", "A"), modelId: "m-a" }];
+      const r = attributeServing(alone, { a: "running" }, live(8000), () => "other");
+      expect([...r.serving]).toEqual([]);
+      expect(r.unclaimedPorts).toEqual([8000]);
+    });
   });
 
   describe("the panel", () => {
@@ -258,7 +272,9 @@ describe("which card is serving", () => {
       const container = await open(trio, { a: "stopped", b: "stopped", c: "running" });
       const [a, b, c] = cards(container);
       expect(c.text).toContain("Serving :8000");
-      expect(c.text).toContain("fixture-model");
+      // A model row shows only its name; the live model id is the Serving tag's tooltip.
+      const rows = [...container.querySelectorAll(".sp-launch")];
+      expect(rows[2].querySelector(".sp-launch__title .tag")?.getAttribute("title")).toBe("fixture-model");
       for (const other of [a, b]) {
         expect(other.text).not.toContain("Serving");
         expect(other.text).not.toContain("fixture-model");
@@ -376,5 +392,49 @@ describe("reordering the model list", () => {
     await tick();
     expect(reorderLaunchers).not.toHaveBeenCalled();
     expect(names(container)).toEqual(["Alpha", "Beta", "Gamma"]);
+  });
+});
+
+describe("models that share a port", () => {
+  const launcher = (id: string, name: string, modelId: string) => ({
+    id,
+    name,
+    dir: "/m",
+    startScript: "start.sh",
+    stopScript: "stop.sh",
+    port: 8888,
+    modelId,
+    notes: "",
+  });
+  const button = (root: HTMLElement, text: string) => [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
+
+  beforeEach(() => {
+    _resetLauncherCache();
+    runLauncher.mockReset();
+    // Both start scripts have exited; the fixture's port 8888 reports "fixture-model".
+    fetchLaunchers.mockResolvedValue({
+      launchers: [launcher("a", "Alpha", "fixture-model"), launcher("b", "Beta", "other-model")],
+      job: null,
+      statuses: { a: "stopped", b: "stopped" },
+    });
+  });
+
+  it("marks only the model whose ID the port reports as serving", async () => {
+    const { container } = render(<LlmModelsPanel spark={makeSpark("s1")} />);
+    await flush();
+    const rows = [...container.querySelectorAll(".sp-launch")];
+    expect(rows[0].textContent).toContain("Serving :8888");
+    expect(rows[1].textContent).not.toContain("Serving");
+  });
+
+  it("offers to stop the serving model before starting another on its port", async () => {
+    const { container } = render(<LlmModelsPanel spark={makeSpark("s1")} />);
+    await flush();
+    const start = [...container.querySelectorAll(".sp-launch")][1].querySelector<HTMLButtonElement>(".btn--primary");
+    act(() => start!.click());
+    expect(container.textContent).toContain("Alpha is running. Stop it first, or run both?");
+    await act(async () => button(container, "Stop it, then start")!.click());
+    await flush();
+    expect(runLauncher).toHaveBeenCalledWith("s1", "a", "stop");
   });
 });

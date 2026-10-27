@@ -127,25 +127,35 @@ function SortableLaunch({
 
 /**
  * Which launcher cards own a live endpoint. The probe knows a port, not a launcher, so launchers
- * that share a port all see the same answer. A launcher alone on its port owns it, which includes
- * a model started outside the dashboard. Where several share it, the running card owns it. If none
- * is running, nobody can claim it: the port is returned in `unclaimedPorts` so the panel can show
- * it once instead of on every card.
+ * that share a port all see the same answer. A launcher that names its served model id owns the
+ * port only when the probe reports that id, and a launcher whose named id differs never does.
+ * Among the rest, a launcher alone on its port owns it, which includes a model started outside
+ * the dashboard; where several share it, the running card owns it. If nobody can claim it, the
+ * port is returned in `unclaimedPorts` so the panel can show it once instead of on every card.
  */
 export function attributeServing(
-  launchers: ReadonlyArray<Pick<LlmLauncher, "id" | "port">>,
+  launchers: ReadonlyArray<Pick<LlmLauncher, "id" | "port"> & { modelId?: string | null }>,
   statuses: Record<string, LauncherRunState>,
-  isLive: (port: number) => boolean
+  isLive: (port: number) => boolean,
+  liveModelId: (port: number) => string | null | undefined = () => null
 ): { serving: ReadonlySet<string>; unclaimedPorts: number[] } {
-  const byPort = new Map<number, string[]>();
-  for (const l of launchers) if (l.port != null) byPort.set(l.port, [...(byPort.get(l.port) ?? []), l.id]);
+  const byPort = new Map<number, Array<Pick<LlmLauncher, "id" | "port"> & { modelId?: string | null }>>();
+  for (const l of launchers) if (l.port != null) byPort.set(l.port, [...(byPort.get(l.port) ?? []), l]);
   const serving = new Set<string>();
   const unclaimedPorts: number[] = [];
-  for (const [port, ids] of byPort) {
+  for (const [port, group] of byPort) {
     if (!isLive(port)) continue;
-    const running = ids.filter((id) => statuses[id] === "running");
-    if (ids.length === 1) serving.add(ids[0]);
-    else if (running.length > 0) for (const id of running) serving.add(id);
+    const liveId = liveModelId(port) ?? null;
+    const named = liveId ? group.filter((l) => l.modelId && l.modelId === liveId) : [];
+    if (named.length > 0) {
+      for (const l of named) serving.add(l.id);
+      continue;
+    }
+    // A launcher naming another model id is not what this port serves.
+    const candidates = liveId ? group.filter((l) => !l.modelId) : group;
+    const running = candidates.filter((l) => statuses[l.id] === "running");
+    if (group.length === 1 && candidates.length === 1) serving.add(candidates[0].id);
+    else if (running.length > 0) for (const l of running) serving.add(l.id);
     else unclaimedPorts.push(port);
   }
   return { serving, unclaimedPorts };
@@ -275,7 +285,10 @@ function LlmModelsPanelFor({ spark, className }: { spark: SparkSnapshot; classNa
   }
 
   function requestStart(l: LlmLauncher) {
-    const other = launchers.find((x) => x.id !== l.id && statuses[x.id] === "running");
+    // Another model holds the Spark: its start script still runs, or it serves on this model's port.
+    const other = launchers.find(
+      (x) => x.id !== l.id && (statuses[x.id] === "running" || (x.port != null && x.port === l.port && servingIds.has(x.id)))
+    );
     if (other) setConfirm({ kind: "switch", id: l.id, otherId: other.id });
     else void run(l.id, "start");
   }
@@ -340,7 +353,12 @@ function LlmModelsPanelFor({ spark, className }: { spark: SparkSnapshot; classNa
     const idx = port != null ? (spark.llmPorts ?? []).indexOf(port) : -1;
     return idx >= 0 ? spark.metrics.llm?.[idx] ?? null : null;
   };
-  const { serving: servingIds, unclaimedPorts } = attributeServing(launchers, statuses, (p) => Boolean(liveAt(p)?.available));
+  const { serving: servingIds, unclaimedPorts } = attributeServing(
+    launchers,
+    statuses,
+    (p) => Boolean(liveAt(p)?.available),
+    (p) => liveAt(p)?.modelId ?? null
+  );
 
   const rows = launchers.map((l) => {
     const state = statuses[l.id] ?? "unknown";
@@ -355,7 +373,7 @@ function LlmModelsPanelFor({ spark, className }: { spark: SparkSnapshot; classNa
       <SortableLaunch key={l.id} id={l.id} name={l.name} state={state} reorderable={launchers.length > 1} t={t}>
         <div className="sp-launch__main">
           <div className="sp-launch__title">
-            <b>{l.name}</b>
+            <b title={`${l.dir}/${l.startScript} · ${l.dir}/${l.stopScript}`}>{l.name}</b>
             {mine && job?.status === "running" && job.action === "stop" ? (
               <Tag tone="info">{t("models.stopping")}</Tag>
             ) : serving ? (
@@ -370,11 +388,7 @@ function LlmModelsPanelFor({ spark, className }: { spark: SparkSnapshot; classNa
               <Tag>{t("models.stopped")}</Tag>
             ) : null}
           </div>
-          <div className="sp-launch__dir mono" title={`${l.dir}/${l.startScript} · ${l.dir}/${l.stopScript}`}>
-            {l.dir}
-          </div>
           {l.notes ? <div className="sp-launch__notes">{l.notes}</div> : null}
-          {serving && live?.modelId ? <div className="sp-launch__notes mono">{live.modelId}</div> : null}
         </div>
         <div className="sp-launch__actions">
           {pending?.kind === "stop" ? (
