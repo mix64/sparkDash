@@ -1,0 +1,84 @@
+{
+  "error": {
+    "sparkNotFound": "Spark not found",
+    "invalidUrl": "Invalid URL",
+    "authenticationRequired": "Authentication required",
+    "remoteTokenRequired": "Remote access requires SPARKDASH_TOKEN",
+    "hostRequired": "lanIp or ssh.host required",
+    "passwordRequired": "password is required",
+    "promptIdRequired": "promptId is required",
+    "orderArray": "body.order は spark ID の配列である必要があります",
+    "disabledDevicesArray": "disabledDevices must be an array",
+    "disabledInterfacesArray": "disabledInterfaces must be an array",
+    "llmPortsArray": "llmPorts must be an array",
+    "invalidPort": "Invalid port",
+    "portRequired": "port is required",
+    "portUnconfigured": "port is not configured for this Spark",
+    "primaryPort": "Cannot remove the primary LLM port",
+    "lastPort": "Cannot remove the last LLM port",
+    "workerApi": "ワーカーノードはローカルの LLM API を公開していません",
+    "llmDisabled": "LLM monitoring is disabled for this Spark",
+    "comfyDisabled": "ComfyUI monitoring is disabled for this Spark",
+    "categoryRequired": "Select at least one category",
+    "benchmarkNotFound": "Benchmark not found",
+    "showcaseNotFound": "Showcase session not found",
+    "modelNotFound": "Model not found",
+    "jobNotFound": "ジョブが見つかりません（新しいジョブに置き換えられた可能性があります）",
+    "cancelled": "Cancelled"
+  },
+  "message": {
+    "shutdownInitiated": "Shutdown initiated",
+    "gpuCapRemoved": "GPU clock cap removed"
+  },
+  "health": {
+    "lowPower": {
+      "title": "GPU 使用率が高いのに消費電力が低い",
+      "hint": "メモリ律速のデコード中は正常なこともあります。まず処理の進み具合とトークンのスループットを確認し、進行が止まっていればドライバのログと電源管理の設定を調べてください。",
+      "detail": "使用率 {{util}}% なのに消費電力は {{power}} W のみ（{{samples}} サンプル連続）。"
+    },
+    "memory": {
+      "titleWarn": "Unified memory is running low",
+      "titleCritical": "Unified memory is almost exhausted",
+      "hint": "カーネルがプロセスを強制終了し始める可能性があります。使っていないモデルを止めるか、コンテキスト長や GPU メモリ使用率を下げてください。",
+      "detail": "{{total}} GB 中 {{available}} GB が空いています。"
+    },
+    "xid": {
+      "title": "NVIDIA Xid error",
+      "hint": "NVIDIA の Xid カタログで Xid コードを調べてください。ドライバ系の Xid が繰り返し出る場合は、ハードウェアかドライバの不具合が疑われます。",
+      "detail": "過去 1 時間以内に GPU またはドライバのエラーがカーネルに記録されました（起動以降 {{count}} 件）。",
+      "latest": " Latest: {{last}}."
+    },
+    "oom": {
+      "title": "Kernel killed a process (out of memory)",
+      "hint": "メモリ不足が発生しました。モデルのメモリ使用量を減らすか、他の処理を止めてください。",
+      "detail": "過去 1 時間以内にカーネルの OOM killer がプロセスを終了させました（起動以降 {{count}} 件）。"
+    },
+    "concurrency": {
+      "title": "Several models are loaded on this node",
+      "hint": "重いバックエンド同士が同じユニファイドメモリを奪い合っています。OOM による強制終了を避けるため、使っていないものを止めてください。",
+      "detail": "メモリ使用率 {{percent}}% の状態で、{{count}} 種類のモデルが稼働しています。"
+    },
+    "linkSpeed": {
+      "title": "Network link is slower than 1 Gb/s",
+      "hint": "ケーブルとスイッチのポートを確認してください。リンクが劣化したままクラスタを動かすと、テンソル並列の各ステップが遅くなります。",
+      "detail": "{{device}} negotiated {{speed}} Mb/s."
+    },
+    "roceLink": {
+      "hint": "ケーブル、トランシーバー、スイッチのポートを確認してください。このポートを通るテンソル並列や NCCL の通信が止まるか、別の経路に切り替わります。",
+      "title_one": "A RoCE link went down",
+      "title_other": "{{count}} RoCE links went down"
+    },
+    "roceLoss": {
+      "title": "RoCE is dropping packets",
+      "hint": "out_of_buffer、シーケンス、ACK タイムアウトのエラーが増えている場合は、輻輳かロスレスネットワーク（PFC/ECN）の設定ミスが疑われます。各 Spark とスイッチの PFC と trust の設定を見比べてください。"
+    }
+  },
+  "event": {
+    "sparkOnline": "{{name}} came online",
+    "sparkOffline": "{{name}} went offline",
+    "sparkAdded": "{{name}} was added",
+    "sparkRemoved": "{{name}} was removed",
+    "shutdownRequested": "Shutdown requested for {{name}}",
+    "wakeSent": "Wake-on-LAN sent to {{name}}"
+  }
+}
