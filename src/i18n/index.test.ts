@@ -28,6 +28,11 @@ describe("language preference", () => {
     expect(i18n.t("training:title")).toBe("학습 진행 상황");
   });
 
+  it("recognizes Japanese tags in any case or separator", () => {
+    for (const tag of ["ja", "ja-JP", "JA-jp", "ja_JP", "ja-Jpan-JP"]) expect(normalizeLocale(tag)).toBe("ja");
+    for (const tag of ["jav", "jv-ID"]) expect(normalizeLocale(tag)).toBeNull();
+  });
+
   it("prefers saved language over browser language and ignores unsupported saved values", () => {
     vi.spyOn(navigator, "language", "get").mockReturnValue("zh-CN");
     localStorage.setItem(LOCALE_STORAGE_KEY, "en");
@@ -68,7 +73,7 @@ describe("language preference", () => {
     try {
       await setLocale("zh-CN");
       expect(link.getAttribute("href")).toBe("/manifest.zh-CN.webmanifest");
-      for (const locale of ["zh-TW", "ko", "en"] as const) {
+      for (const locale of ["zh-TW", "ko", "ja", "en"] as const) {
         await setLocale(locale);
         expect(link.getAttribute("href")).toBe("/manifest.webmanifest");
         expect(document.documentElement.lang).toBe(locale);
@@ -78,6 +83,17 @@ describe("language preference", () => {
       link.remove();
       document.title = original;
     }
+  });
+
+  it("switches to Japanese and back, updating HTML and the saved preference", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("ja-JP");
+    expect(detectLocale()).toBe("ja");
+    await setLocale("ja");
+    expect(i18n.resolvedLanguage).toBe("ja");
+    expect(document.documentElement.lang).toBe("ja");
+    expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("ja");
+    await setLocale("en");
+    expect(document.documentElement.lang).toBe("en");
   });
 
   it("keeps switching when storage access throws", async () => {

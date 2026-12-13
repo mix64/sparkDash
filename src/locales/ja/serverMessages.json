@@ -1,0 +1,112 @@
+{
+  "error": {
+    "sparkNotFound": "Spark not found",
+    "invalidUrl": "Invalid URL",
+    "authenticationRequired": "Authentication required",
+    "remoteTokenRequired": "Remote access requires SPARKDASH_TOKEN",
+    "hostRequired": "lanIp or ssh.host required",
+    "passwordRequired": "password is required",
+    "promptIdRequired": "promptId is required",
+    "orderArray": "body.order は spark ID の配列である必要があります",
+    "disabledDevicesArray": "disabledDevices must be an array",
+    "disabledInterfacesArray": "disabledInterfaces must be an array",
+    "llmPortsArray": "llmPorts must be an array",
+    "invalidPort": "Invalid port",
+    "portRequired": "port is required",
+    "portUnconfigured": "port is not configured for this Spark",
+    "primaryPort": "Cannot remove the primary LLM port",
+    "lastPort": "Cannot remove the last LLM port",
+    "workerApi": "ワーカーノードはローカルの LLM API を公開していません",
+    "llmDisabled": "LLM monitoring is disabled for this Spark",
+    "comfyDisabled": "ComfyUI monitoring is disabled for this Spark",
+    "categoryRequired": "Select at least one category",
+    "benchmarkNotFound": "Benchmark not found",
+    "showcaseNotFound": "Showcase session not found",
+    "modelNotFound": "Model not found",
+    "jobNotFound": "ジョブが見つかりません（新しいジョブに置き換えられた可能性があります）",
+    "cancelled": "Cancelled"
+  },
+  "message": {
+    "shutdownInitiated": "Shutdown initiated",
+    "gpuCapRemoved": "GPU clock cap removed"
+  },
+  "health": {
+    "lowPower": {
+      "title": "GPU 使用率が高いのに消費電力が低い",
+      "hint": "メモリ律速のデコード中は正常なこともあります。まず処理の進み具合とトークンのスループットを確認し、進行が止まっていればドライバのログと電源管理の設定を調べてください。",
+      "detail": "使用率 {{util}}% なのに消費電力は {{power}} W のみ（{{samples}} サンプル連続）。"
+    },
+    "memory": {
+      "titleWarn": "ユニファイドメモリが残り少なくなっています",
+      "titleCritical": "ユニファイドメモリがほぼ使い切られています",
+      "hint": "カーネルがプロセスを強制終了し始める可能性があります。使っていないモデルを止めるか、コンテキスト長や GPU メモリ使用率を下げてください。",
+      "detail": "{{total}} GB 中 {{available}} GB が空いています。"
+    },
+    "xid": {
+      "title": "NVIDIA Xid エラー",
+      "hint": "NVIDIA の Xid カタログで Xid コードを調べてください。ドライバ系の Xid が繰り返し出る場合は、ハードウェアかドライバの不具合が疑われます。",
+      "detail": "過去 1 時間以内に GPU またはドライバのエラーがカーネルに記録されました（起動以降 {{count}} 件）。",
+      "latest": " 最新: {{last}}。"
+    },
+    "oom": {
+      "title": "メモリ不足でカーネルがプロセスを強制終了しました",
+      "hint": "メモリ不足が発生しました。モデルのメモリ使用量を減らすか、他の処理を止めてください。",
+      "detail": "過去 1 時間以内にカーネルの OOM killer がプロセスを終了させました（起動以降 {{count}} 件）。"
+    },
+    "concurrency": {
+      "title": "このノードで複数のモデルが動いています",
+      "hint": "重いバックエンド同士が同じユニファイドメモリを奪い合っています。OOM による強制終了を避けるため、使っていないものを止めてください。",
+      "detail": "メモリ使用率 {{percent}}% の状態で、{{count}} 種類のモデルが稼働しています。"
+    },
+    "linkSpeed": {
+      "title": "ネットワークのリンク速度が 1 Gb/s 未満です",
+      "hint": "ケーブルとスイッチのポートを確認してください。リンクが劣化したままクラスタを動かすと、テンソル並列の各ステップが遅くなります。",
+      "detail": "{{device}} のリンク速度が {{speed}} Mb/s になっています。"
+    },
+    "roceLink": {
+      "hint": "ケーブル、トランシーバー、スイッチのポートを確認してください。このポートを通るテンソル並列や NCCL の通信が止まるか、別の経路に切り替わります。",
+      "title_one": "RoCE リンクが 1 本切れました",
+      "title_other": "RoCE リンクが {{count}} 本切れました"
+    },
+    "roceLoss": {
+      "title": "RoCE でパケットが落ちています",
+      "hint": "out_of_buffer、シーケンス、ACK タイムアウトのエラーが増えている場合は、輻輳かロスレスネットワーク（PFC/ECN）の設定ミスが疑われます。各 Spark とスイッチの PFC と trust の設定を見比べてください。"
+    },
+    "nasArray": {
+      "titleWarn": "ストレージアレイに対応が必要です",
+      "titleCritical": "ストレージアレイが縮退しています",
+      "hint": "故障したドライブ（または故障したスペア）を交換または挿し直し、アレイを再構築させてください。アレイが完全に冗長な状態に戻るまで、バックアップを最新に保ってください。"
+    },
+    "nasDriveHealth": {
+      "titleWarn": "ドライブに故障の初期兆候があります",
+      "titleCritical": "ドライブが故障しかけています",
+      "hint": "NAS のストレージマネージャーでドライブを確認し、拡張 SMART テストを実行してください。そのアレイのデータをバックアップし、交換を計画してください。保留セクタや修復不能セクタは通常増えていきます。"
+    },
+    "nasDriveTemp": {
+      "titleWarn": "ドライブの温度が高くなっています",
+      "titleCritical": "ドライブの温度が危険な水準です",
+      "hint": "NAS のファンと防塵フィルター、室温、通気口がふさがれていないかを確認してください。高温が続くとドライブの寿命が縮みます。"
+    },
+    "nasSsdLife": {
+      "titleWarn": "SSD が定格寿命の終わりに近づいています",
+      "hint": "交換を計画してください。消耗したキャッシュ SSD は読み取り専用になったり故障したりすることがあります。その前にキャッシュから外してください。"
+    },
+    "nasUps": {
+      "titleWarn": "NAS が UPS のバッテリーで動作しています",
+      "titleCritical": "UPS のバッテリー残量が低下しています",
+      "hint": "停電中の場合、バッテリー残量が低下すると NAS はシャットダウンします。商用電源で動作中にバッテリー残量が低い場合は、充電中かバッテリーが劣化しています。UPS のステータスフラグを確認してください。"
+    },
+    "nasUpsBattery": {
+      "titleWarn": "UPS に対応が必要です",
+      "hint": "UPS の出力をオンに戻すかバイパスを解除する、劣化したバッテリーを交換する、または負荷を減らして、停電時に NAS を支えられるようにしてください。"
+    }
+  },
+  "event": {
+    "sparkOnline": "{{name}} came online",
+    "sparkOffline": "{{name}} went offline",
+    "sparkAdded": "{{name}} was added",
+    "sparkRemoved": "{{name}} was removed",
+    "shutdownRequested": "Shutdown requested for {{name}}",
+    "wakeSent": "Wake-on-LAN sent to {{name}}"
+  }
+}

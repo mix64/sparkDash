@@ -74,7 +74,27 @@ import koTraining from "../locales/ko/training.json";
 import koApiKeys from "../locales/ko/apiKeys.json";
 import koStorage from "../locales/ko/storage.json";
 
-export type Locale = "en" | "zh-CN" | "zh-TW" | "ko";
+import jaSettings from "../locales/ja/settings.json";
+import jaLanguage from "../locales/ja/language.json";
+import jaShell from "../locales/ja/shell.json";
+import jaOverview from "../locales/ja/overview.json";
+import jaSpark from "../locales/ja/spark.json";
+import jaStatistics from "../locales/ja/statistics.json";
+import jaActivity from "../locales/ja/activity.json";
+import jaDevices from "../locales/ja/devices.json";
+import jaHardware from "../locales/ja/hardware.json";
+import jaBenchmarks from "../locales/ja/benchmarks.json";
+import jaTooleval from "../locales/ja/tooleval.json";
+import jaToolMessages from "../locales/ja/toolMessages.json";
+import jaShareCards from "../locales/ja/shareCards.json";
+import jaShowcase from "../locales/ja/showcase.json";
+import jaTraining from "../locales/ja/training.json";
+import jaApiKeys from "../locales/ja/apiKeys.json";
+import jaStorage from "../locales/ja/storage.json";
+import jaServerMessages from "../locales/ja/serverMessages.json";
+
+export const LOCALES = ["en", "zh-CN", "zh-TW", "ko", "ja"] as const;
+export type Locale = (typeof LOCALES)[number];
 export const LOCALE_STORAGE_KEY = "sparkdash-locale";
 
 export function normalizeLocale(value: string | null | undefined): Locale | null {
@@ -84,6 +104,7 @@ export function normalizeLocale(value: string | null | undefined): Locale | null
   if (tag === "zh-tw" || tag === "zh-hk" || tag === "zh-mo" || tag === "zh-hant" || tag.startsWith("zh-hant-")) return "zh-TW";
   if (tag === "ko" || tag.startsWith("ko-")) return "ko";
   if (tag === "zh" || tag === "zh-cn" || tag === "zh-sg" || tag === "zh-my" || tag === "zh-hans" || tag.startsWith("zh-hans-")) return "zh-CN";
+  if (tag === "ja" || tag.startsWith("ja-")) return "ja";
   return null;
 }
 
@@ -104,10 +125,11 @@ void i18n.use(initReactI18next).init({
     "zh-CN": { settings: zhSettings, language: zhLanguage, shell: zhShell, overview: zhOverview, spark: zhSpark, activity: zhActivity, statistics: zhStatistics, devices: zhDevices, hardware: zhHardware, shareCards: zhShareCards, toolMessages: zhToolMessages, tooleval: zhTooleval, benchmarks: zhBenchmarks, showcase: zhShowcase, apiKeys: zhApiKeys, training: zhTraining, storage: zhStorage, serverMessages: zhServerMessages },
     "zh-TW": { settings: zhTWSettings, language: zhTWLanguage, shell: zhTWShell, overview: zhTWOverview, spark: zhTWSpark, activity: zhTWActivity, statistics: zhTWStatistics, devices: zhTWDevices, hardware: zhTWHardware, shareCards: zhTWShareCards, toolMessages: zhTWToolMessages, tooleval: zhTWTooleval, benchmarks: zhTWBenchmarks, showcase: zhTWShowcase, apiKeys: zhTWApiKeys, training: zhTWTraining, storage: zhTWStorage, serverMessages: zhTWServerMessages },
     ko: { settings: koSettings, language: koLanguage, shell: koShell, overview: koOverview, spark: koSpark, activity: koActivity, statistics: koStatistics, devices: koDevices, hardware: koHardware, shareCards: koShareCards, toolMessages: koToolMessages, tooleval: koTooleval, benchmarks: koBenchmarks, showcase: koShowcase, apiKeys: koApiKeys, training: koTraining, storage: koStorage, serverMessages: koServerMessages },
+    ja: { settings: jaSettings, language: jaLanguage, shell: jaShell, overview: jaOverview, spark: jaSpark, activity: jaActivity, statistics: jaStatistics, devices: jaDevices, hardware: jaHardware, shareCards: jaShareCards, toolMessages: jaToolMessages, tooleval: jaTooleval, benchmarks: jaBenchmarks, showcase: jaShowcase, apiKeys: jaApiKeys, training: jaTraining, storage: jaStorage, serverMessages: jaServerMessages },
   },
   lng: detectLocale(),
   fallbackLng: "en",
-  supportedLngs: ["en", "zh-CN", "zh-TW", "ko"],
+  supportedLngs: [...LOCALES],
   load: "currentOnly",
   defaultNS: "settings",
   ns: ["settings", "language", "shell", "overview", "spark", "activity", "statistics", "devices", "hardware", "shareCards", "toolMessages", "tooleval", "benchmarks", "showcase", "apiKeys", "training", "storage", "serverMessages"],
