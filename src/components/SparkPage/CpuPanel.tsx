@@ -69,8 +69,10 @@ export function CpuPanel({
   const tempView = honestGap(gaps, "cpu.temperature", tempValueText, {
     nonDgx: !hasTemperature && (mac || cpu?.temperature == null),
   });
+  // A Mac with powermetrics reports a measured 0 W at idle; only a missing
+  // reading (null) is the platform gap.
   const powerView = honestGap(gaps, "cpu.power", `${draw}W${tdp > 0 ? ` / ${tdp}W` : ""}`, {
-    nonDgx: mac && draw === 0,
+    nonDgx: mac && cpu?.draw == null,
   });
 
   // GB10 SoC bands: the CPU complex derates in the mid-80s; x86 hosts run

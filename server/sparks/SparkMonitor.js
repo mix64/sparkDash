@@ -974,6 +974,7 @@ export class SparkMonitor {
       const ev = this._healthEval;
       const findings = ev.evaluate(
         {
+          kind: this.spark?.kind ?? null,
           gpu: this._metrics.gpu,
           unifiedMemory: this._metrics.unifiedMemory,
           network: this._metrics.network,

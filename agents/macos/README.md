@@ -7,7 +7,8 @@ vitals plus an honest picture of which local model runtime, if any, is serving.
   (per-core CPU detail) and never required, so there is nothing to `pip install`.
 - **Nothing invented.** Missing readings are declared in `unavailable` with a
   reason, so the dashboard renders "unavailable" instead of a convincing zero.
-  See [power](#unlocking-gpu-and-ane-power) and
+  See [what needs no root](#what-an-ordinary-user-already-gets),
+  [power](#unlocking-cpu-and-ane-power) and
   [temperature](#opt-in-root-temperatures) collection for privilege requirements.
 - **Nothing hardcoded about the engines.** Which runtimes exist, their ports, how
   to recognise them, and how to read the served model out of argv all come from
@@ -51,13 +52,32 @@ trusted LAN or tailnet) are wrong for you. Then add the unit in sparkDash with
 
 Stop it with `launchctl bootout gui/$(id -u)/ai.onyx.sparkdash-mac-agent`.
 
-### Unlocking GPU and ANE power
+### What an ordinary user already gets
+
+Without root the agent still reads what macOS hands to any user:
+
+| Reading | Source |
+| --- | --- |
+| GPU busy % | IOAccelerator `PerformanceStatistics` → `Device Utilization %` (`ioreg`) |
+| GPU power (W) | IOReport `Energy Model` → `GPU Energy`, averaged between samples |
+| Total system power (W) | AppleSMC `PSTR` (the key macmon reports as `sys_power`) |
+| CPU / GPU temperature | AppleSMC `Tp`/`Te`/`Ts` and `Tg` float keys (means) |
+
+Each filled value carries its origin in `gpu.sources`; anything a source does
+not return stays null with an `unavailable` reason. CPU and ANE power and the
+GPU clock still need `powermetrics` (root).
+
+The host block reports every CPU cluster from `hw.perflevelN`, by name:
+M1–M4 have Performance + Efficiency, M5/M6-class chips add a Super cluster
+(an M6 Mac mini is 2 Super + 4 Performance + 6 Efficiency). `modelName`
+("Mac mini", "MacBook Pro", …) comes from `system_profiler` once at start.
+
+### Unlocking CPU and ANE power
 
 Run the agent as root and it samples `powermetrics` itself. The opt-in
-LaunchDaemon below does that. Until then `gpu.utilization`, `gpu.power` and
-`ane.power` stay declared-unavailable, which is what the dashboard is built to
-show. `--powermetrics` still attempts `sudo -n powermetrics` from a user
-process for those power counters only; it does not publish temperatures.
+LaunchDaemon below does that. Until then `cpu.power` and `ane.power` stay
+declared-unavailable, which is what the dashboard is built to show.
+`--powermetrics` still attempts `sudo -n powermetrics` from a user process.
 
 ### Opt-in root temperatures
 
@@ -95,9 +115,10 @@ without a console user it reports no runtimes. Agent processes are excluded.
 Security: the daemon runs as root so it can read hardware counters. It reads
 `powermetrics` text and, when a CPU or GPU die-temperature reading is missing,
 falls back to AppleSMC temperature keys
-(`Tp`/`Te`/`Ts` for CPU, `Tg` for GPU). CPU and GPU temperatures are published in
-Celsius only when measured by an elevated agent; otherwise they remain null
-with an unavailable reason. The agent's thermal-pressure row summarizes **last
+(`Tp`/`Te`/`Ts` for CPU, `Tg` for GPU). An ordinary user agent reads the same
+AppleSMC keys (reads need no root), so temperatures are published in Celsius
+either way; a sensor that returns nothing leaves the field null with an
+unavailable reason. The agent's thermal-pressure row summarizes **last
 recorded** `pmset -g therm` warnings (nominal, slow, trapped, or unknown, with
 event lines), rather than a live temperature. SSH fallback instead uses the
 `powermetrics` pressure label described in [Mac units](../../README.md#mac-units).

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { TailscaleProbe, parseTailscaleStatus } from "../TailscaleProbe.js";
+import { execFileSync } from "node:child_process";
+import { TailscaleProbe, parseTailscaleStatus, TAILSCALE_STATUS_CMD } from "../TailscaleProbe.js";
 
 const HEALTHY = {
   BackendState: "Running",
@@ -112,4 +113,20 @@ test("TailscaleProbe clears a stale error after recovery", async () => {
   const ok = await probe.probe();
   assert.equal(ok.error, null);
   assert.equal(ok.online, true);
+});
+
+test("the status command finds the macOS app's bundled CLI when tailscale is not on PATH", async () => {
+  const probe = new TailscaleProbe({ isLocal: true });
+  let ran = null;
+  probe._execLocal = async (cmd) => {
+    ran = cmd;
+    return JSON.stringify(HEALTHY);
+  };
+  await probe.probe();
+  assert.equal(ran, TAILSCALE_STATUS_CMD);
+  assert.match(TAILSCALE_STATUS_CMD, /command -v tailscale/);
+  assert.match(TAILSCALE_STATUS_CMD, /\/Applications\/Tailscale\.app\/Contents\/MacOS\/Tailscale status --json/);
+  assert.match(TAILSCALE_STATUS_CMD, /\/opt\/homebrew\/bin/);
+  // Valid POSIX sh: parse it without running anything.
+  execFileSync("sh", ["-n", "-c", TAILSCALE_STATUS_CMD]);
 });

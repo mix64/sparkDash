@@ -145,6 +145,21 @@ function reasonFor(unavailable, metric, fallback) {
   return row?.reason || fallback;
 }
 
+/**
+ * " (2S + 4P + 6E)" from the agent's core clusters; empty when unknown.
+ * M5/M6-class chips have three cluster kinds, older ones two.
+ */
+export function macCoreLayout(host) {
+  const parts = [
+    ["superCores", "S"],
+    ["performanceCores", "P"],
+    ["efficiencyCores", "E"],
+  ]
+    .filter(([key]) => Number.isInteger(host?.[key]) && host[key] > 0)
+    .map(([key, tag]) => `${host[key]}${tag}`);
+  return parts.length >= 2 ? ` (${parts.join(" + ")})` : "";
+}
+
 export class MacAgentCollector extends MacSystemCollector {
   /**
    * @param {object} spark
@@ -263,11 +278,19 @@ export class MacAgentCollector extends MacSystemCollector {
     const thermal =
       macThermalThrottling(gpu.thermalPressure) ||
       macThermalThrottling(snapshot.thermal?.pressureState);
-    // Unread privileged fields stay null; a zero here is indistinguishable
-    // from a measured 0 W / 0% and drags fleet energy down as if measured.
-    const usage = read && Number.isFinite(gpu.activePercent) ? Math.round(gpu.activePercent) : null;
-    const draw = read && Number.isFinite(gpu.powerW) ? gpu.powerW : null;
-    const systemDraw = read && Number.isFinite(gpu.combinedPowerW) ? gpu.combinedPowerW : null;
+    // Unread fields stay null; a zero here is indistinguishable from a measured
+    // 0 W / 0% and drags fleet energy down as if measured. The agent only fills
+    // these with measurements: powermetrics as root, or the unprivileged
+    // sources (IOAccelerator busy, IOReport GPU energy, AppleSMC system power)
+    // an ordinary user can read.
+    const usage = Number.isFinite(gpu.activePercent) ? Math.round(gpu.activePercent) : null;
+    const draw = Number.isFinite(gpu.powerW) ? gpu.powerW : null;
+    // AppleSMC PSTR is the whole Mac; powermetrics' combined figure is only
+    // CPU + GPU + ANE, so it is the fallback when the SMC has no reading.
+    const systemDraw = Number.isFinite(gpu.systemPowerW)
+      ? Math.round(gpu.systemPowerW * 10) / 10
+      : read && Number.isFinite(gpu.combinedPowerW) ? gpu.combinedPowerW : null;
+    const measured = read || usage !== null || draw !== null;
     const gpuTemp = finiteTemperature(gpu.temperature) ? gpu.temperature : null;
     const gpuTempSource = gpuTemp != null && typeof gpu.temperatureSource === "string" && gpu.temperatureSource ? gpu.temperatureSource : null;
     return tagCollectionResult({
@@ -286,11 +309,12 @@ export class MacAgentCollector extends MacSystemCollector {
       throttle: this._buildThrottle({ swThermal: Boolean(thermal), smClockMHz: gpu.freqMHz ?? null }),
       thermalPressure: snapshot.thermal?.pressureState ?? gpu.thermalPressure ?? null,
       thermal: snapshot.thermal ?? null,
-      powermetricsAvailable: read,
+      // The UI reads this as "GPU busy/power are measured on this node".
+      powermetricsAvailable: measured,
       metricAvailability: macGpuAvailability({
-        powermetrics: read,
-        usage: gpu.activePercent ?? null,
-        powerDraw: gpu.powerW ?? null,
+        powermetrics: measured,
+        usage,
+        powerDraw: draw,
         memory: mem.total ?? 0,
         temperature: gpuTemp,
       }),
@@ -307,6 +331,7 @@ export class MacAgentCollector extends MacSystemCollector {
     this.lastCpuUsagePct = usage;
     const cpuTemp = finiteTemperature(snapshot.cpu?.temperature) ? snapshot.cpu.temperature : null;
     const cpuTempSource = cpuTemp != null && typeof snapshot.cpu?.temperatureSource === "string" && snapshot.cpu.temperatureSource ? snapshot.cpu.temperatureSource : null;
+    const cpuDraw = snapshot.gpu?.powermetrics === "ok" && Number.isFinite(snapshot.gpu?.cpuW) ? snapshot.gpu.cpuW : null;
     return tagCollectionResult({
       usage,
       usageAvailable: valid,
@@ -314,7 +339,7 @@ export class MacAgentCollector extends MacSystemCollector {
       temperature: cpuTemp,
       temperatureLabel: cpuTemp != null ? "CPU" : null,
       temperatureSource: cpuTempSource,
-      draw: snapshot.gpu?.powermetrics === "ok" && Number.isFinite(snapshot.gpu?.cpuW) ? snapshot.gpu.cpuW : null,
+      draw: cpuDraw,
       tdp: 0,
     }, valid);
   }
@@ -533,9 +558,10 @@ export class MacAgentCollector extends MacSystemCollector {
     if (!snapshot) return super.detectHardware();
     if (!host) return null;
     const memMB = Number(host.totalMemoryMB) || 0;
+    const modelName = typeof host.modelName === "string" && host.modelName.trim() ? host.modelName.trim() : "Mac";
     return {
-      device: host.model ? `Mac (${host.model})` : "Apple Silicon Mac",
-      cpuModel: host.chip ?? null,
+      device: host.model ? `${modelName} (${host.model})` : modelName === "Mac" ? "Apple Silicon Mac" : modelName,
+      cpuModel: host.chip ? `${host.chip}${macCoreLayout(host)}` : null,
       cpuCores: Number.isInteger(host.cpuCores) ? host.cpuCores : null,
       totalMemoryGB: memMB > 0 ? Math.round(memMB / 1024) : null,
       gpuChip: host.chip ?? null,

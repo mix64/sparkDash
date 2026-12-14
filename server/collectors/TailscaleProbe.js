@@ -5,12 +5,25 @@
  * has lost its session with the coordination server. Verdict is Self.Online
  * on this node — never a peer's (possibly stale) view.
  *
- * Command: `tailscale status --json` (read-only).
+ * Command: `tailscale status --json` (read-only); see TAILSCALE_STATUS_CMD.
  */
 import { TAILSCALE_PROBE_TIMEOUT_MS, HOST_PATHS } from "../config.js";
 import { sshExec } from "./ssh.js";
 import fs from "fs";
 import path from "path";
+
+/**
+ * `tailscale status --json`, found the same way on every platform.
+ * A non-interactive SSH shell on macOS has neither Homebrew's bin nor the
+ * Tailscale app's bundled CLI on PATH (the Mac App Store / standalone app
+ * ships no `tailscale` symlink), so fall back to both before giving up.
+ */
+export const TAILSCALE_STATUS_CMD =
+  'PATH="$PATH:/usr/local/bin:/opt/homebrew/bin"; ' +
+  "if command -v tailscale >/dev/null 2>&1; then tailscale status --json; " +
+  "elif [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then " +
+  "/Applications/Tailscale.app/Contents/MacOS/Tailscale status --json; " +
+  "else tailscale status --json; fi";
 
 /**
  * @param {unknown} v
@@ -105,7 +118,7 @@ export class TailscaleProbe {
    * @returns {Promise<object>}
    */
   async probe() {
-    const cmd = "tailscale status --json";
+    const cmd = TAILSCALE_STATUS_CMD;
     let out;
     try {
       out = this.spark?.isLocal

@@ -98,3 +98,14 @@ it("uses each fresh sensor sample's availability instead of older runtime-poll g
   expect(container.textContent).toContain("46.2°C");
   expect(container.textContent).not.toContain("old gap");
 });
+
+describe("Mac CPU power", () => {
+  it("shows a measured 0 W at idle and keeps a missing reading unavailable", () => {
+    const base = makeSpark("mac", true).metrics;
+    const measured = render(<CpuPanel cpu={{ ...base.cpu!, draw: 0, unavailable: [] } as never} mac sparkId="mac-idle" temperatureUnit="celsius" />);
+    expect(measured.container.textContent).toContain("0W");
+    expect(measured.container.textContent).not.toContain("cpu.power is not reported");
+    const missing = render(<CpuPanel cpu={{ ...base.cpu!, draw: null, unavailable: [] } as never} mac sparkId="mac-missing" temperatureUnit="celsius" />);
+    expect(missing.container.querySelector('[title="cpu.power is not reported by this platform"]')).not.toBeNull();
+  });
+});

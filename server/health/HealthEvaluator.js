@@ -156,7 +156,7 @@ export class HealthEvaluator {
   }
 
   /**
-   * @param {{ gpu?: any, unifiedMemory?: any, network?: any, llm?: any[], headLlmProgressAt?: number|null }} metrics
+   * @param {{ kind?: string|null, gpu?: any, unifiedMemory?: any, network?: any, llm?: any[], headLlmProgressAt?: number|null }} metrics
    * @param {"gpu"|"llm"|"other"} [domain] "gpu" advances the per-sample streaks,
    *   "llm" advances the per-endpoint inference-progress counters.
    * @returns {Array<{id:string,severity:string,title:string,detail:string,hint:string}>}
@@ -171,7 +171,9 @@ export class HealthEvaluator {
       const llm = Array.isArray(metrics?.llm) ? metrics.llm : [];
       this._trackLlmProgress(llm, domain, metrics?.headLlmProgressAt);
       this._thermal(gpu, out);
-      this._lowPower(gpu, domain, out);
+      // Apple Silicon draws a few watts at full GPU residency (an M6 renders at
+      // 4-8 W): the NVIDIA idle-draw threshold would call every busy Mac stuck.
+      this._lowPower(metrics?.kind === "mac" ? null : gpu, domain, out);
       this._memory(mem, out);
       this._kernelErrors(gpu, out);
       this._concurrency(llm, mem, out);

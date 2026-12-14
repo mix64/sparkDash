@@ -9,11 +9,12 @@ Design rules this file lives by
   * stdlib first. `psutil` is used when present (per-core CPU, interface
     addresses) and never required, so the agent runs on a stock macOS python3.
   * no invented numbers. Anything macOS only hands to root (`powermetrics`
-    for GPU/ANE/CPU power, die temperature when the process is elevated) is
-    reported in `unavailable` with a reason instead of being guessed or zeroed.
-    An ordinary user still reports temperature unavailable plus pmset thermal
-    pressure. Every external command has a hard timeout so one stuck probe
-    cannot wedge /metrics.
+    for CPU/ANE power and GPU clocks) is reported in `unavailable` with a
+    reason instead of being guessed or zeroed. An ordinary user still gets
+    what the OS exposes without root: GPU busy (IOAccelerator), GPU energy
+    (IOReport), total system power and die temperatures (AppleSMC), plus pmset
+    thermal pressure. Every external command has a hard timeout so one stuck
+    probe cannot wedge /metrics.
   * data-driven runtime detection. Which engines exist, their ports, how to
     recognise them, and how to read the served model out of argv all come from
     the runtime inventory JSON (default: runtimes.json next to this file).
@@ -70,6 +71,15 @@ POWERMETRICS_CMD = [
     "powermetrics", "-n", "1", "-i", "250",
     "--samplers", "gpu_power,cpu_power,thermal",
 ]
+# --serve keeps one powermetrics running instead: each sample covers the whole
+# interval, and a metrics build never waits on powermetrics start-up (1-2 s
+# idle, far longer with every core busy).
+POWERMETRICS_STREAM_CMD = [
+    "powermetrics", "-i", "1000",
+    "--samplers", "gpu_power,cpu_power,thermal",
+]
+POWERMETRICS_STREAM_MAX_AGE_S = 3.0   # older than this, the stream is stalled: read one-shot
+POWERMETRICS_STREAM_RETRY_S = 10.0    # wait before restarting a stream that exited
 
 
 # ─── small helpers ───────────────────────────────────────────────────────────
@@ -703,6 +713,12 @@ _DIE_TEMPERATURE_RE = re.compile(
 )
 _SMC_CPU_PREFIXES = ("Tp", "Te", "Ts")
 _SMC_GPU_PREFIX = "Tg"
+# Total system power (W) as the SMC reports it; the same key macmon publishes
+# as `sys_power`. Readable without root on every Apple Silicon Mac checked (M1
+# through M6).
+_SMC_SYSTEM_POWER_KEY = "PSTR"
+_SYSTEM_POWER_MAX_W = 2000.0
+_SYSTEM_POWER_RE = re.compile(r"^System power:\s*([\d.]+)\s*W\b", re.M)
 _SMC_KEYS: tuple[list[str], list[str]] | None = None
 _SMC_READ_LOCK = threading.Lock()
 _SMC_READ = None
@@ -878,8 +894,19 @@ def _smc_temperature_text_from_reader() -> str:
 
         cpu = average_floats(cpu_keys)
         gpu = average_floats(gpu_keys)
+        system_w = None
+        try:
+            info = read_info(_SMC_SYSTEM_POWER_KEY)
+            if info is not None and info.data_size == 4 and info.data_type.to_bytes(4, "big") == b"flt ":
+                raw = read_bytes(_SMC_SYSTEM_POWER_KEY, info)
+                if raw is not None and len(raw) >= 4:
+                    value = struct.unpack("<f", raw[:4])[0]
+                    if 0 < value < _SYSTEM_POWER_MAX_W:
+                        system_w = value
+        except Exception:
+            system_w = None
     except Exception:
-        cpu = gpu = None
+        cpu = gpu = system_w = None
     finally:
         try:
             iokit.IOServiceClose(conn.value)
@@ -892,6 +919,8 @@ def _smc_temperature_text_from_reader() -> str:
         lines.append(f"CPU die temperature: {cpu:.2f} C")
     if gpu is not None:
         lines.append(f"GPU die temperature: {gpu:.2f} C")
+    if system_w is not None:
+        lines.append(f"System power: {system_w:.2f} W")
     return "\n".join(lines)
 
 
@@ -928,18 +957,18 @@ def read_smc_temperature_text(timeout: float = 4.0) -> str:
 
 def resolve_die_temperatures(powermetrics_text: str, *, elevated: bool,
                              smc_text: str | None = None) -> dict[str, object]:
-    """Publish die temperatures only for an elevated collector.
+    """Die temperatures from powermetrics (root) or AppleSMC (any user).
 
-    An ordinary user keeps nulls. Root uses powermetrics text first, then SMC
-    text rendered in that same shape. Both paths go through
-    `parse_powermetrics_temperatures`.
+    AppleSMC reads need no root (only writes do), so an ordinary user reports
+    the SMC means. Root uses powermetrics text first, then SMC text rendered
+    in that same shape. Both paths go through `parse_powermetrics_temperatures`.
     """
-    empty = {
-        "cpuCelsius": None, "gpuCelsius": None, "unit": None,
-        "cpuSource": None, "gpuSource": None,
-    }
     if not elevated:
-        return empty
+        text = smc_text if smc_text is not None else read_smc_temperature_text()
+        parsed = parse_powermetrics_temperatures(text)
+        parsed["cpuSource"] = "smc" if parsed["cpuCelsius"] is not None else None
+        parsed["gpuSource"] = "smc" if parsed["gpuCelsius"] is not None else None
+        return parsed
     parsed = parse_powermetrics_temperatures(powermetrics_text)
     cpu_source = "powermetrics" if parsed["cpuCelsius"] is not None else None
     gpu_source = "powermetrics" if parsed["gpuCelsius"] is not None else None
@@ -959,7 +988,122 @@ def resolve_die_temperatures(powermetrics_text: str, *, elevated: bool,
     return parsed
 
 
-def gpu_stats(allow_powermetrics: bool) -> tuple[dict[str, object], list[dict[str, str]]]:
+def powermetrics_command(base: list[str]) -> list[str]:
+    return list(base) if os.geteuid() == 0 else ["sudo", "-n", *base]
+
+
+_POWERMETRICS_HEADER = "*** Sampled system activity"
+
+
+def powermetrics_sample_complete(text: str) -> bool:
+    """Every sampler asked for has closed: CPU power, thermal pressure, GPU power.
+
+    "GPU Power:" is printed twice, in the processor block and as the last line
+    of the GPU block; only the second one ends a sample.
+    """
+    _, _, gpu_section = text.partition("**** GPU usage ****")
+    return "Combined Power" in text and "pressure level" in text and "GPU Power:" in gpu_section
+
+
+class PowermetricsStream:
+    """One long-running powermetrics, read sample by sample.
+
+    A one-shot `powermetrics -n 1` spends 1-2 s starting up for a 250 ms
+    window: a sample saw a quarter second of every two, and the whole metrics
+    build stalled behind the start-up (8 s and more with every core busy).
+    The stream covers every moment, and a build takes the latest finished
+    sample without waiting.
+    """
+
+    def __init__(self, command: list[str] | None = None, *,
+                 retry_s: float = POWERMETRICS_STREAM_RETRY_S, popen=subprocess.Popen):
+        self._command = command or powermetrics_command(POWERMETRICS_STREAM_CMD)
+        self._retry_s = retry_s
+        self._popen = popen
+        self._lock = threading.Lock()
+        self._text: str | None = None
+        self._at = 0.0
+        self._proc = None
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        if self._thread is not None:
+            return
+        self._thread = threading.Thread(target=self._loop, name="powermetrics-stream", daemon=True)
+        self._thread.start()
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                self._run_once()
+            except Exception:
+                pass
+            if self._stop.wait(self._retry_s):
+                break
+
+    def _run_once(self) -> None:
+        proc = self._popen(
+            self._command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, text=True, bufsize=1,
+        )
+        with self._lock:
+            self._proc = proc
+        if self._stop.is_set():
+            self._end(proc)
+            return
+        lines: list[str] = []
+        try:
+            for line in proc.stdout:
+                if line.startswith(_POWERMETRICS_HEADER):
+                    if lines:  # a sample that never closed (a sampler missing on this Mac)
+                        self._publish("".join(lines))
+                    lines = [line]
+                elif lines:
+                    lines.append(line)
+                    text = "".join(lines)
+                    if powermetrics_sample_complete(text):
+                        self._publish(text)
+                        lines = []
+        finally:
+            self._end(proc)
+
+    def _publish(self, text: str) -> None:
+        with self._lock:
+            self._text = text
+            self._at = time.monotonic()
+
+    def _end(self, proc) -> None:
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait(timeout=3.0)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+        with self._lock:
+            if self._proc is proc:
+                self._proc = None
+
+    def latest(self, max_age: float = POWERMETRICS_STREAM_MAX_AGE_S) -> str | None:
+        """The newest finished sample, or None when there is none this recent."""
+        with self._lock:
+            if self._text is None or time.monotonic() - self._at > max_age:
+                return None
+            return self._text
+
+    def stop(self) -> None:
+        self._stop.set()
+        with self._lock:
+            proc = self._proc
+        if proc is not None:
+            self._end(proc)
+
+
+def gpu_stats(allow_powermetrics: bool,
+              stream: PowermetricsStream | None = None) -> tuple[dict[str, object], list[dict[str, str]]]:
     """GPU/ANE/power block plus explicit `unavailable` entries for what we can't read.
 
     powermetrics is the only source for GPU residency, GPU/CPU/ANE power and
@@ -986,8 +1130,9 @@ def gpu_stats(allow_powermetrics: bool) -> tuple[dict[str, object], list[dict[st
         block["powermetrics"] = "requires-root"
         return block, unavailable
 
-    command = POWERMETRICS_CMD if os.geteuid() == 0 else ["sudo", "-n"] + POWERMETRICS_CMD
-    text = run(command, timeout=8.0)
+    text = stream.latest() if stream is not None else None
+    if text is None:
+        text = run(powermetrics_command(POWERMETRICS_CMD), timeout=8.0)
     # Kept off the published snapshot. collect_snapshot parses temperatures from
     # this same call so a root sample does not shell out a second time.
     block["_powermetricsText"] = text
@@ -1014,6 +1159,198 @@ def gpu_stats(allow_powermetrics: bool) -> tuple[dict[str, object], list[dict[st
     if parsed["cpuW"] is None:
         unavailable.append({"metric": "cpu.power", "reason": "CPU power was not reported by powermetrics"})
     return block, unavailable
+
+
+
+# ─── unprivileged GPU busy and power ─────────────────────────────────────────
+
+_GPU_UTILIZATION_RE = re.compile(r'"Device Utilization %"\s*=\s*(\d+)')
+_ENERGY_UNIT_SCALE = {"mJ": 1e-3, "uJ": 1e-6, "nJ": 1e-9}
+
+
+def parse_gpu_device_utilization(text: str) -> float | None:
+    """`Device Utilization %` from IOAccelerator PerformanceStatistics (no root)."""
+    values = [int(m) for m in _GPU_UTILIZATION_RE.findall(text or "")]
+    values = [v for v in values if 0 <= v <= 100]
+    return float(max(values)) if values else None
+
+
+def gpu_device_utilization() -> float | None:
+    return parse_gpu_device_utilization(
+        run(["/usr/sbin/ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"], timeout=3.0)
+    )
+
+
+def parse_smc_system_power(text: str | None) -> float | None:
+    match = _SYSTEM_POWER_RE.search(text or "")
+    if not match:
+        return None
+    value = float(match.group(1))
+    return round(value, 2) if 0 < value < _SYSTEM_POWER_MAX_W else None
+
+
+class GpuEnergyMeter:
+    """GPU watts from the IOReport `Energy Model` / `GPU Energy` counter.
+
+    IOReport subscriptions need no root (macmon reads the same counter). Each
+    `watts()` call returns the mean power since the previous call; the first
+    call, a failed read, or an implausible delta returns None.
+    """
+
+    def __init__(self, clock=time.monotonic):
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._ready = False
+        self._failed = False
+        self._prev = None  # (sample_ref, t)
+
+    def _init(self) -> bool:
+        if self._ready or self._failed:
+            return self._ready
+        try:
+            import ctypes
+            import ctypes.util
+            vp = ctypes.c_void_p
+            # Both live in the dyld shared cache, not on disk: resolve by name.
+            cf_path = ctypes.util.find_library("CoreFoundation")
+            ior_path = ctypes.util.find_library("IOReport")
+            if not cf_path or not ior_path:
+                raise OSError("IOReport unavailable")
+            cf = ctypes.cdll.LoadLibrary(cf_path)
+            ior = ctypes.cdll.LoadLibrary(ior_path)
+            cf.CFStringCreateWithCString.restype = vp
+            cf.CFStringCreateWithCString.argtypes = [vp, ctypes.c_char_p, ctypes.c_uint32]
+            cf.CFStringGetCString.restype = ctypes.c_bool
+            cf.CFStringGetCString.argtypes = [vp, ctypes.c_char_p, ctypes.c_long, ctypes.c_uint32]
+            cf.CFDictionaryGetValue.restype = vp
+            cf.CFDictionaryGetValue.argtypes = [vp, vp]
+            cf.CFDictionaryGetCount.restype = ctypes.c_long
+            cf.CFDictionaryGetCount.argtypes = [vp]
+            cf.CFDictionaryCreateMutableCopy.restype = vp
+            cf.CFDictionaryCreateMutableCopy.argtypes = [vp, ctypes.c_long, vp]
+            cf.CFArrayGetCount.restype = ctypes.c_long
+            cf.CFArrayGetCount.argtypes = [vp]
+            cf.CFArrayGetValueAtIndex.restype = vp
+            cf.CFArrayGetValueAtIndex.argtypes = [vp, ctypes.c_long]
+            cf.CFRelease.argtypes = [vp]
+            ior.IOReportCopyChannelsInGroup.restype = vp
+            ior.IOReportCopyChannelsInGroup.argtypes = [vp, vp, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64]
+            ior.IOReportCreateSubscription.restype = vp
+            ior.IOReportCreateSubscription.argtypes = [vp, vp, ctypes.POINTER(vp), ctypes.c_uint64, vp]
+            ior.IOReportCreateSamples.restype = vp
+            ior.IOReportCreateSamples.argtypes = [vp, vp, vp]
+            ior.IOReportCreateSamplesDelta.restype = vp
+            ior.IOReportCreateSamplesDelta.argtypes = [vp, vp, vp]
+            for name in ("IOReportChannelGetChannelName", "IOReportChannelGetUnitLabel"):
+                getattr(ior, name).restype = vp
+                getattr(ior, name).argtypes = [vp]
+            ior.IOReportSimpleGetIntegerValue.restype = ctypes.c_int64
+            ior.IOReportSimpleGetIntegerValue.argtypes = [vp, ctypes.c_int32]
+            utf8 = 0x08000100
+
+            def cfstr(text: str):
+                return cf.CFStringCreateWithCString(None, text.encode(), utf8)
+
+            group = cfstr("Energy Model")
+            channels = ior.IOReportCopyChannelsInGroup(group, None, 0, 0, 0)
+            if not channels:
+                raise OSError("no Energy Model channels")
+            desired = cf.CFDictionaryCreateMutableCopy(None, cf.CFDictionaryGetCount(channels), channels)
+            subbed = vp()
+            sub = ior.IOReportCreateSubscription(None, desired, ctypes.byref(subbed), 0, None)
+            if not sub or not subbed:
+                raise OSError("IOReport subscription refused")
+            self._ct, self._cf, self._ior = ctypes, cf, ior
+            self._sub, self._subbed = sub, subbed
+            self._key_channels = cfstr("IOReportChannels")
+            self._utf8 = utf8
+            self._ready = True
+        except Exception:
+            self._failed = True
+        return self._ready
+
+    def _string(self, ref) -> str | None:
+        if not ref:
+            return None
+        buf = self._ct.create_string_buffer(128)
+        return buf.value.decode() if self._cf.CFStringGetCString(ref, buf, 128, self._utf8) else None
+
+    def _gpu_joules(self, delta) -> float | None:
+        cf, ior = self._cf, self._ior
+        items = cf.CFDictionaryGetValue(delta, self._key_channels)
+        if not items:
+            return None
+        for index in range(cf.CFArrayGetCount(items)):
+            item = cf.CFArrayGetValueAtIndex(items, index)
+            if self._string(ior.IOReportChannelGetChannelName(item)) != "GPU Energy":
+                continue
+            scale = _ENERGY_UNIT_SCALE.get(self._string(ior.IOReportChannelGetUnitLabel(item)) or "")
+            if scale is None:
+                return None
+            return ior.IOReportSimpleGetIntegerValue(item, 0) * scale
+        return None
+
+    def watts(self) -> float | None:
+        with self._lock:
+            if not self._init():
+                return None
+            try:
+                sample = self._ior.IOReportCreateSamples(self._sub, self._subbed, None)
+            except Exception:
+                return None
+            if not sample:
+                return None
+            now = self._clock()
+            prev, self._prev = self._prev, (sample, now)
+            if prev is None:
+                return None
+            prev_sample, prev_t = prev
+            try:
+                elapsed = now - prev_t
+                if elapsed <= 0.05:
+                    return None
+                delta = self._ior.IOReportCreateSamplesDelta(prev_sample, sample, None)
+                if not delta:
+                    return None
+                try:
+                    joules = self._gpu_joules(delta)
+                finally:
+                    self._cf.CFRelease(delta)
+            except Exception:
+                return None
+            finally:
+                self._cf.CFRelease(prev_sample)
+            if joules is None or joules < 0:
+                return None
+            watts = joules / elapsed
+            return round(watts, 2) if watts < _SYSTEM_POWER_MAX_W else None
+
+
+_GPU_ENERGY = GpuEnergyMeter()
+
+
+def apply_unprivileged_gpu(block: dict[str, object], unavailable: list[dict[str, str]], *,
+                           utilization: float | None, gpu_watts: float | None,
+                           system_watts: float | None) -> None:
+    """Fill what an ordinary user can measure into a GPU block powermetrics left empty.
+
+    Only measured values land; each one drops its own `unavailable` row. CPU and
+    ANE power and the GPU clock still need powermetrics and stay declared gaps.
+    """
+    sources = dict(block.get("sources") or {})
+    if block.get("activePercent") is None and utilization is not None:
+        block["activePercent"] = utilization
+        sources["activePercent"] = "ioreg"
+        unavailable[:] = [row for row in unavailable if row.get("metric") != "gpu.utilization"]
+    if block.get("powerW") is None and gpu_watts is not None:
+        block["powerW"] = gpu_watts
+        sources["powerW"] = "ioreport"
+        unavailable[:] = [row for row in unavailable if row.get("metric") != "gpu.power"]
+    if system_watts is not None:
+        block["systemPowerW"] = system_watts
+        sources["systemPowerW"] = "smc"
+    if sources:
+        block["sources"] = sources
 
 
 # ─── runtime detection (data-driven) ─────────────────────────────────────────
@@ -1272,17 +1609,82 @@ def detect_runtimes(inventory: dict[str, object], procs: dict[int, dict[str, obj
 
 # ─── snapshot assembly ───────────────────────────────────────────────────────
 
+_PERF_LEVEL_FIELDS = {"super": "superCores", "performance": "performanceCores", "efficiency": "efficiencyCores"}
+_HOST_STATIC: dict[str, object] | None = None
+
+
+def core_clusters(sys: dict[str, str]) -> list[dict[str, object]]:
+    """CPU clusters from hw.perflevelN, fastest first.
+
+    M1-M4 expose two levels (Performance, Efficiency); M5/M6-class chips add a
+    third (Super, Performance, Efficiency), so position alone does not say
+    which kind a level is. The level name does.
+    """
+    try:
+        levels = int(sys.get("hw.nperflevels") or 0)
+    except ValueError:
+        levels = 0
+    if levels <= 0:
+        levels = 2 if sys.get("hw.perflevel1.physicalcpu") else (1 if sys.get("hw.perflevel0.physicalcpu") else 0)
+    fallback = ["Performance", "Efficiency"] if levels == 2 else []
+    clusters = []
+    for index in range(levels):
+        count = sys.get(f"hw.perflevel{index}.physicalcpu")
+        if not count or not count.isdigit():
+            continue
+        name = sys.get(f"hw.perflevel{index}.name") or (fallback[index] if index < len(fallback) else f"Level {index}")
+        clusters.append({"name": name, "cores": int(count)})
+    return clusters
+
+
+def parse_hardware_model_name(text: str) -> str | None:
+    """`machine_name` (e.g. "Mac mini") from `system_profiler SPHardwareDataType -json`."""
+    try:
+        doc = json.loads(text or "")
+        name = doc["SPHardwareDataType"][0].get("machine_name")
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return None
+    return str(name).strip() or None if name else None
+
+
+def parse_gpu_core_count(text: str) -> int | None:
+    match = re.search(r'"gpu-core-count"\s*=\s*(\d+)', text or "")
+    return int(match.group(1)) if match else None
+
+
+def host_static() -> dict[str, object]:
+    """Facts that cannot change while the agent runs, read once."""
+    global _HOST_STATIC
+    if _HOST_STATIC is None:
+        _HOST_STATIC = {
+            "modelName": parse_hardware_model_name(
+                run(["/usr/sbin/system_profiler", "-json", "-detailLevel", "mini", "SPHardwareDataType"], timeout=6.0)
+            ),
+            "gpuCores": parse_gpu_core_count(
+                run(["/usr/sbin/ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"], timeout=3.0)
+            ),
+        }
+    return _HOST_STATIC
+
+
 def host_info() -> dict[str, object]:
     mac_os, mac_version, _machine = platform.mac_ver()
-    sys = sysctl_read([
+    names = [
         "hw.model", "hw.ncpu", "hw.memsize", "machdep.cpu.brand_string",
-        "hw.perflevel0.physicalcpu", "hw.perflevel1.physicalcpu",
-        "kern.osproductversion",
-    ])
+        "hw.nperflevels", "kern.osproductversion",
+    ]
+    for index in range(4):
+        names += [f"hw.perflevel{index}.physicalcpu", f"hw.perflevel{index}.name"]
+    sys = sysctl_read(names)
     cores = sys.get("hw.ncpu")
-    perf = sys.get("hw.perflevel0.physicalcpu")
-    eff = sys.get("hw.perflevel1.physicalcpu")
+    clusters = core_clusters(sys)
+    by_kind = {field: None for field in _PERF_LEVEL_FIELDS.values()}
+    for cluster in clusters:
+        field = _PERF_LEVEL_FIELDS.get(str(cluster["name"]).lower())
+        if field:
+            by_kind[field] = (by_kind[field] or 0) + int(cluster["cores"])
     mem = sys.get("hw.memsize")
+    static = host_static()
     return {
         "platform": "macos",
         "hostname": socket.gethostname(),
@@ -1292,8 +1694,12 @@ def host_info() -> dict[str, object]:
         "model": sys.get("hw.model"),
         "chip": sys.get("machdep.cpu.brand_string"),
         "cpuCores": int(cores) if cores and cores.isdigit() else None,
-        "performanceCores": int(perf) if perf and perf.isdigit() else None,
-        "efficiencyCores": int(eff) if eff and eff.isdigit() else None,
+        "superCores": by_kind["superCores"],
+        "performanceCores": by_kind["performanceCores"],
+        "efficiencyCores": by_kind["efficiencyCores"],
+        "coreClusters": clusters,
+        "modelName": static.get("modelName"),
+        "gpuCores": static.get("gpuCores"),
         "totalMemoryMB": int(round(int(mem) / MB)) if mem and mem.isdigit() else None,
     }
 
@@ -1321,7 +1727,9 @@ def collect_snapshot(inventory: dict[str, object], *, allow_powermetrics: bool,
                      procs: dict[int, dict[str, object]] | None = None,
                      listeners: dict[int, list[dict[str, object]]] | None = None,
                      elevated: bool | None = None,
-                     smc_temperature_text: str | None = None) -> dict[str, object]:
+                     smc_temperature_text: str | None = None,
+                     gpu_energy: "GpuEnergyMeter | None" = None,
+                     powermetrics_stream: PowermetricsStream | None = None) -> dict[str, object]:
     unavailable: list[dict[str, str]] = []
     started = time.time()
 
@@ -1354,27 +1762,41 @@ def collect_snapshot(inventory: dict[str, object], *, allow_powermetrics: bool,
     if network is not None:
         network["reachability"] = reachability
 
-    gpu, gpu_unavailable = gpu_stats(allow_powermetrics)
-    unavailable.extend(gpu_unavailable)
+    gpu, gpu_unavailable = gpu_stats(allow_powermetrics, powermetrics_stream)
     power_text = str(gpu.pop("_powermetricsText", "") or "")
     if elevated is None:
         elevated = os.geteuid() == 0
-    # Ordinary users stay on the honesty path even if SMC is readable without
-    # root. Only an elevated process (the LaunchDaemon) publishes die temperatures.
+    # AppleSMC is readable without root: one bounded read serves the die
+    # temperatures (ordinary users) and total system power.
+    smc_text = smc_temperature_text
+    if smc_text is None:
+        smc_text = read_smc_temperature_text()
+    system_watts = parse_smc_system_power(smc_text)
+    if gpu.get("powermetrics") != "ok":
+        apply_unprivileged_gpu(
+            gpu, gpu_unavailable,
+            utilization=gpu_device_utilization(),
+            gpu_watts=(gpu_energy or _GPU_ENERGY).watts(),
+            system_watts=system_watts,
+        )
+    elif system_watts is not None:
+        # powermetrics' "Combined" is CPU + GPU + ANE only; PSTR is the whole Mac.
+        gpu["systemPowerW"] = system_watts
+        gpu["sources"] = {**(gpu.get("sources") or {}), "systemPowerW": "smc"}
+    unavailable.extend(gpu_unavailable)
     temps = resolve_die_temperatures(
-        power_text, elevated=elevated, smc_text=smc_temperature_text,
+        power_text, elevated=elevated, smc_text=smc_text,
     )
-    cpu_temp = temps["cpuCelsius"] if elevated else None
-    gpu_temp = temps["gpuCelsius"] if elevated else None
-    if not elevated:
-        temperature_reason = "requires root for powermetrics" if not allow_powermetrics else "temperature is not reported by powermetrics"
-        for metric in ("cpu.temperature", "gpu.temperature"):
-            unavailable.append({"metric": metric, "reason": temperature_reason})
-    else:
-        if cpu_temp is None:
-            unavailable.append({"metric": "cpu.temperature", "reason": "temperature is not reported by powermetrics"})
-        if gpu_temp is None:
-            unavailable.append({"metric": "gpu.temperature", "reason": "temperature is not reported by powermetrics"})
+    cpu_temp = temps["cpuCelsius"]
+    gpu_temp = temps["gpuCelsius"]
+    temperature_reason = (
+        "AppleSMC returned no temperature sensor reading" if not elevated
+        else "temperature is not reported by powermetrics"
+    )
+    if cpu_temp is None:
+        unavailable.append({"metric": "cpu.temperature", "reason": temperature_reason})
+    if gpu_temp is None:
+        unavailable.append({"metric": "gpu.temperature", "reason": temperature_reason})
     thermal = parse_pmset_therm(run(["pmset", "-g", "therm"], timeout=3.0))
     if thermal["pressureState"] == "unknown":
         unavailable.append({"metric": "thermal.pressureState", "reason": "pmset returned no recognized thermal state"})
@@ -1447,9 +1869,10 @@ class SampleCache:
 
     def __init__(self, inventory: dict[str, object], allow_powermetrics: bool,
                  cpu_probe: CpuProbe | None = None, network_probe: NetworkProbe | None = None,
-                 ttl: float = SAMPLE_TTL_S):
+                 ttl: float = SAMPLE_TTL_S, powermetrics_stream: PowermetricsStream | None = None):
         self._inventory = inventory
         self._allow_powermetrics = allow_powermetrics
+        self._powermetrics_stream = powermetrics_stream
         self._cpu_probe = cpu_probe
         self._network_probe = network_probe
         self._ttl = ttl
@@ -1504,6 +1927,7 @@ class SampleCache:
                 allow_powermetrics=self._allow_powermetrics,
                 cpu_probe=self._cpu_probe,
                 network_probe=self._network_probe,
+                powermetrics_stream=self._powermetrics_stream,
             )
         except Exception:
             sample = None
@@ -1684,6 +2108,10 @@ def build_runtime_control(inventory: dict[str, object], catalog_path: Path):
     )
 
 
+def _interrupt_on_sigterm(_signum, _frame) -> None:
+    raise KeyboardInterrupt
+
+
 def serve(host: str, port: int, cache: SampleCache, control=None) -> None:
     httpd = ThreadingHTTPServer((host, port), make_handler(cache, control))
     print(f"sparkdash-mac-agent listening on http://{host}:{port}/metrics", file=sys.stderr, flush=True)
@@ -1721,14 +2149,23 @@ def main(argv: list[str] | None = None) -> int:
         cpu_probe.start()
         network_probe = NetworkProbe()
         network_probe.start()
+        powermetrics_stream = PowermetricsStream() if allow_powermetrics else None
+        if powermetrics_stream is not None:
+            powermetrics_stream.start()
+        # launchd stops the job with SIGTERM: unwind so the stream's
+        # powermetrics (root, under sudo) is stopped with the agent.
+        signal.signal(signal.SIGTERM, _interrupt_on_sigterm)
         try:
             serve(
                 args.host,
                 args.port,
-                SampleCache(inventory, allow_powermetrics, cpu_probe, network_probe),
+                SampleCache(inventory, allow_powermetrics, cpu_probe, network_probe,
+                            powermetrics_stream=powermetrics_stream),
                 build_runtime_control(inventory, Path(args.control)),
             )
         finally:
+            if powermetrics_stream is not None:
+                powermetrics_stream.stop()
             network_probe.stop()
             cpu_probe.stop()
         return 0

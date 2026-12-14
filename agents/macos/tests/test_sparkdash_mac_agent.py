@@ -546,7 +546,9 @@ class AvailabilityTests(unittest.TestCase):
         agent.probe_reachability = lambda *a: [{"target": "1.1.1.1:53", "ok": True, "rttMs": 9}]
         try:
             snap = agent.collect_snapshot(inventory, allow_powermetrics=False,
-                                         cpu_probe=None, procs={}, listeners={})
+                                         cpu_probe=None, procs={}, listeners={},
+                                         elevated=False, smc_temperature_text="",
+                                         gpu_energy=SimpleNamespace(watts=lambda: None))
         finally:
             agent.run = original_run
             agent.listening_sockets = original_sockets
@@ -565,9 +567,11 @@ class AvailabilityTests(unittest.TestCase):
         self.assertIn("cpu.usage", metrics)
         self.assertIn("cpu.perCore", metrics)
         self.assertIn("gpu.power", metrics)
+        self.assertIn("gpu.utilization", metrics)
+        self.assertNotIn("systemPowerW", snap["gpu"])
         for component in ("cpu", "gpu"):
             self.assertIsNone(snap[component]["temperature"])
-            self.assertIn({"metric": f"{component}.temperature", "reason": "requires root for powermetrics"}, snap["unavailable"])
+            self.assertIn({"metric": f"{component}.temperature", "reason": "AppleSMC returned no temperature sensor reading"}, snap["unavailable"])
         self.assertEqual(snap["thermal"]["pressureState"], "unknown")
 
 
@@ -588,12 +592,18 @@ class TemperatureTests(unittest.TestCase):
         self.assertEqual(agent.parse_powermetrics_temperatures("")["unit"], None)
         self.assertIsNone(agent.parse_powermetrics_temperatures("unrecognized sampler: smc\n")["cpuCelsius"])
 
-    def test_ordinary_user_stays_unavailable_even_if_smc_text_is_supplied(self):
+    def test_ordinary_user_publishes_smc_temperatures_and_unprivileged_power(self):
+        """AppleSMC and IOReport need no root: an ordinary user reports them, sourced."""
         called = []
         original = agent.read_smc_temperature_text
-        agent.read_smc_temperature_text = lambda timeout=1.5: called.append(1) or "CPU die temperature: 1.00 C"
+        agent.read_smc_temperature_text = lambda timeout=1.5: called.append(1) or ""
         original_run = agent.run
-        agent.run = lambda cmd, timeout=1: "Note: No thermal warning level has been recorded\n" if cmd[0] == "pmset" else ""
+        ioreg = '"PerformanceStatistics" = {"Device Utilization %"=37,"Renderer Utilization %"=35}'
+        agent.run = lambda cmd, timeout=1: (
+            "Note: No thermal warning level has been recorded\n" if cmd[0] == "pmset"
+            else ioreg if cmd[0].endswith("ioreg") else ""
+        )
+        smc = "CPU die temperature: 41.50 C\nGPU die temperature: 39.25 C\nSystem power: 12.34 W\n"
         try:
             snap = agent.collect_snapshot(
                 {"defaults": {}, "runtimes": []},
@@ -602,20 +612,28 @@ class TemperatureTests(unittest.TestCase):
                 procs={},
                 listeners={},
                 elevated=False,
-                smc_temperature_text=(HERE / "tests" / "fixtures" / "powermetrics-die-temperature.txt").read_text("utf-8"),
+                smc_temperature_text=smc,
+                gpu_energy=SimpleNamespace(watts=lambda: 4.2),
             )
         finally:
             agent.read_smc_temperature_text = original
             agent.run = original_run
         self.assertEqual(called, [])
-        self.assertIsNone(snap["cpu"]["temperature"])
-        self.assertIsNone(snap["gpu"]["temperature"])
-        self.assertIsNone(snap["cpu"]["temperatureUnit"])
-        for component in ("cpu", "gpu"):
-            self.assertIn(
-                {"metric": f"{component}.temperature", "reason": "requires root for powermetrics"},
-                snap["unavailable"],
-            )
+        self.assertEqual(snap["cpu"]["temperature"], 41.5)
+        self.assertEqual(snap["cpu"]["temperatureSource"], "smc")
+        self.assertEqual(snap["gpu"]["temperature"], 39.25)
+        self.assertEqual(snap["gpu"]["temperatureUnit"], "celsius")
+        self.assertEqual(snap["gpu"]["activePercent"], 37.0)
+        self.assertEqual(snap["gpu"]["powerW"], 4.2)
+        self.assertEqual(snap["gpu"]["systemPowerW"], 12.34)
+        self.assertEqual(snap["gpu"]["sources"], {"activePercent": "ioreg", "powerW": "ioreport", "systemPowerW": "smc"})
+        self.assertEqual(snap["gpu"]["powermetrics"], "requires-root")
+        metrics = {row["metric"] for row in snap["unavailable"]}
+        for gone in ("cpu.temperature", "gpu.temperature", "gpu.utilization", "gpu.power"):
+            self.assertNotIn(gone, metrics)
+        # CPU and ANE power still need powermetrics.
+        self.assertIn("cpu.power", metrics)
+        self.assertIn("ane.power", metrics)
         self.assertEqual(snap["thermal"]["pressureState"], "nominal")
 
     def test_elevated_collector_publishes_parsed_temperatures_with_units(self):
@@ -659,6 +677,160 @@ class TemperatureTests(unittest.TestCase):
         self.assertNotIn("gpu.temperature", metrics)
         self.assertNotIn("_powermetricsText", snap["gpu"])
         self.assertEqual(sum(1 for cmd in calls if "powermetrics" in cmd), 1)
+
+    def test_sudo_powermetrics_keeps_smc_whole_system_power(self):
+        """powermetrics via sudo -n: CPU/ANE power and GPU clock land, PSTR stays the system figure."""
+        sample = (
+            "CPU Power: 494 mW\nGPU Power: 0 mW\nANE Power: 0 mW\n"
+            "Combined Power (CPU + GPU + ANE): 494 mW\n"
+            "GPU HW active frequency: 502 MHz\nGPU HW active residency:   0.73% (502 MHz: .73%)\n"
+            "Current pressure level: Nominal\n"
+        )
+        commands = []
+        original_run = agent.run
+
+        def fake_run(cmd, timeout=1):
+            commands.append(cmd)
+            return sample if "powermetrics" in cmd else ""
+
+        agent.run = fake_run
+        try:
+            snap = agent.collect_snapshot(
+                {"defaults": {}, "runtimes": []},
+                allow_powermetrics=True,
+                cpu_probe=None,
+                procs={},
+                listeners={},
+                elevated=False,
+                smc_temperature_text="CPU die temperature: 24.14 C\nGPU die temperature: 23.32 C\nSystem power: 3.52 W\n",
+                gpu_energy=SimpleNamespace(watts=lambda: (_ for _ in ()).throw(AssertionError("IOReport should not run"))),
+            )
+        finally:
+            agent.run = original_run
+        if os.geteuid() != 0:
+            self.assertIn(["sudo", "-n"] + agent.POWERMETRICS_CMD, commands)
+        gpu = snap["gpu"]
+        self.assertEqual(gpu["powermetrics"], "ok")
+        self.assertEqual(gpu["cpuW"], 0.5)
+        self.assertEqual(gpu["anePowerW"], 0.0)
+        self.assertEqual(gpu["freqMHz"], 502.0)
+        self.assertEqual(gpu["combinedPowerW"], 0.5)
+        self.assertEqual(gpu["systemPowerW"], 3.52)
+        self.assertEqual(gpu["sources"], {"systemPowerW": "smc"})
+        self.assertEqual(snap["cpu"]["temperatureSource"], "smc")
+        metrics = {row["metric"] for row in snap["unavailable"]}
+        for gone in ("cpu.power", "ane.power", "gpu.power", "gpu.utilization"):
+            self.assertNotIn(gone, metrics)
+
+    @staticmethod
+    def _stream_sample(when: str, cpu_mw: int, gpu_pct: float, gpu_mw: int) -> list[str]:
+        text = (
+            f"*** Sampled system activity ({when}) (1003.12ms elapsed) ***\n\n\n"
+            "**** Processor usage ****\n\n"
+            f"CPU Power: {cpu_mw} mW\nGPU Power: {gpu_mw} mW\nANE Power: 0 mW\n"
+            f"Combined Power (CPU + GPU + ANE): {cpu_mw + gpu_mw} mW\n\n\n"
+            "**** Thermal pressure ****\n\nCurrent pressure level: Nominal\n\n"
+            "**** GPU usage ****\n\nGPU HW active frequency: 1530 MHz\n"
+            f"GPU HW active residency: {gpu_pct:6.2f}% (1530 MHz: {gpu_pct}%)\n"
+            f"GPU idle residency: {100 - gpu_pct:6.2f}%\nGPU Power: {gpu_mw} mW\n\n"
+        )
+        return text.splitlines(keepends=True)
+
+    def test_powermetrics_sample_complete_waits_for_the_gpu_block(self):
+        lines = self._stream_sample("t1", 900, 50.0, 6000)
+        text = "".join(lines)
+        cut = text.index("**** GPU usage ****")
+        # The processor block also prints "GPU Power:"; that line does not end a sample.
+        self.assertFalse(agent.powermetrics_sample_complete(text[:cut]))
+        self.assertTrue(agent.powermetrics_sample_complete(text))
+
+    def test_powermetrics_stream_publishes_each_finished_sample(self):
+        """One long-running powermetrics: every closed sample is served, the process is stopped on exit."""
+        first = self._stream_sample("t1", 18100, 0.0, 0)
+        second_partial = self._stream_sample("t2", 900, 100.0, 6400)[:6]
+        procs = []
+
+        class FakeProc:
+            def __init__(self, lines):
+                self.stdout = iter(lines)
+                self.terminated = False
+                self.returncode = None
+
+            def poll(self):
+                return self.returncode
+
+            def terminate(self):
+                self.terminated = True
+                self.returncode = -15
+
+            def wait(self, timeout=None):
+                return self.returncode
+
+            def kill(self):
+                self.returncode = -9
+
+        def fake_popen(cmd, **kwargs):
+            self.assertEqual(kwargs.get("stdout"), agent.subprocess.PIPE)
+            procs.append((cmd, FakeProc(["Machine model: Mac17,1\n", "\n", *first, *second_partial])))
+            return procs[-1][1]
+
+        stream = agent.PowermetricsStream(["powermetrics", "-i", "1000"], popen=fake_popen)
+        self.assertIsNone(stream.latest())
+        stream._run_once()
+        latest = stream.latest()
+        self.assertIsNotNone(latest)
+        parsed = agent.parse_powermetrics(latest)
+        self.assertEqual(parsed["cpuW"], 18.1)
+        self.assertEqual(parsed["gpuActivePct"], 0.0)
+        self.assertNotIn("t2", latest)  # an unfinished sample is never served
+        self.assertTrue(procs[0][1].terminated)
+        self.assertIsNone(stream.latest(max_age=-1))  # too old for the caller: one-shot instead
+
+    def test_powermetrics_stream_publishes_a_sample_without_gpu_block_at_the_next_header(self):
+        """A Mac whose output lacks a sampler still serves samples, one interval late."""
+        no_gpu = [line for line in self._stream_sample("t1", 1200, 0.0, 0)
+                  if "GPU usage" not in line and "GPU HW" not in line and "GPU idle" not in line]
+        nxt = self._stream_sample("t2", 1300, 0.0, 0)[:1]
+
+        class FakeProc:
+            def __init__(self):
+                self.stdout = iter([*no_gpu, *nxt])
+                self.returncode = 0
+
+            def poll(self):
+                return self.returncode
+
+        stream = agent.PowermetricsStream(["powermetrics"], popen=lambda cmd, **kw: FakeProc())
+        stream._run_once()
+        self.assertEqual(agent.parse_powermetrics(stream.latest())["cpuW"], 1.2)
+
+    def test_gpu_stats_reads_the_stream_without_spawning_powermetrics(self):
+        sample = "".join(self._stream_sample("t1", 900, 100.0, 6400))
+        stream = SimpleNamespace(latest=lambda: sample)
+
+        def no_powermetrics(cmd, timeout=1):
+            raise AssertionError(f"unexpected command {cmd}")
+
+        with patch.object(agent, "run", no_powermetrics):
+            block, gaps = agent.gpu_stats(True, stream)
+        self.assertEqual(block["powermetrics"], "ok")
+        self.assertEqual(block["activePercent"], 100.0)
+        self.assertEqual(block["powerW"], 6.4)
+        self.assertEqual(block["freqMHz"], 1530.0)
+        self.assertEqual(gaps, [])
+
+    def test_gpu_stats_falls_back_to_one_shot_when_the_stream_has_nothing_recent(self):
+        sample = "".join(self._stream_sample("t1", 900, 12.5, 700))
+        commands = []
+
+        def fake_run(cmd, timeout=1):
+            commands.append(cmd)
+            return sample
+
+        with patch.object(agent, "run", fake_run):
+            block, _ = agent.gpu_stats(True, SimpleNamespace(latest=lambda: None))
+        self.assertEqual(commands, [agent.powermetrics_command(agent.POWERMETRICS_CMD)])
+        self.assertEqual(block["activePercent"], 12.5)
 
     def test_elevated_collector_uses_smc_text_when_powermetrics_has_no_die_line(self):
         die = (HERE / "tests" / "fixtures" / "powermetrics-die-temperature.txt").read_text("utf-8")
@@ -1068,6 +1240,86 @@ class ReviewRegressionTests(unittest.TestCase):
         empty = SimpleNamespace(returncode=1, communicate=lambda **kw: ("", ""))
         with patch.object(agent.subprocess, "Popen", return_value=empty):
             self.assertEqual(agent.listening_sockets(), {})
+
+
+
+class AppleSiliconTopologyTests(unittest.TestCase):
+    def test_three_cluster_chip_maps_by_level_name(self):
+        """M6: perflevel0 is Super, not Performance."""
+        sysctl = {
+            "hw.nperflevels": "3",
+            "hw.perflevel0.name": "Super", "hw.perflevel0.physicalcpu": "2",
+            "hw.perflevel1.name": "Performance", "hw.perflevel1.physicalcpu": "4",
+            "hw.perflevel2.name": "Efficiency", "hw.perflevel2.physicalcpu": "6",
+        }
+        self.assertEqual(agent.core_clusters(sysctl), [
+            {"name": "Super", "cores": 2},
+            {"name": "Performance", "cores": 4},
+            {"name": "Efficiency", "cores": 6},
+        ])
+
+    def test_two_cluster_chip_without_names_keeps_the_classic_order(self):
+        sysctl = {"hw.perflevel0.physicalcpu": "12", "hw.perflevel1.physicalcpu": "4"}
+        self.assertEqual(agent.core_clusters(sysctl), [
+            {"name": "Performance", "cores": 12},
+            {"name": "Efficiency", "cores": 4},
+        ])
+
+    def test_host_info_reports_super_performance_and_efficiency_cores(self):
+        values = {
+            "hw.model": "Mac18,5", "hw.ncpu": "12", "hw.memsize": str(16 * 1024 ** 3),
+            "machdep.cpu.brand_string": "Apple M6", "hw.nperflevels": "3", "kern.osproductversion": "27.2.1",
+            "hw.perflevel0.name": "Super", "hw.perflevel0.physicalcpu": "2",
+            "hw.perflevel1.name": "Performance", "hw.perflevel1.physicalcpu": "4",
+            "hw.perflevel2.name": "Efficiency", "hw.perflevel2.physicalcpu": "6",
+        }
+        with patch.object(agent, "sysctl_read", side_effect=lambda names: {n: values[n] for n in names if n in values}), \
+                patch.object(agent, "host_static", return_value={"modelName": "Mac mini", "gpuCores": 12}):
+            host = agent.host_info()
+        self.assertEqual((host["superCores"], host["performanceCores"], host["efficiencyCores"]), (2, 4, 6))
+        self.assertEqual(host["cpuCores"], 12)
+        self.assertEqual(host["modelName"], "Mac mini")
+        self.assertEqual(host["gpuCores"], 12)
+        self.assertEqual(host["chip"], "Apple M6")
+
+    def test_model_name_and_gpu_cores_parsers(self):
+        doc = json.dumps({"SPHardwareDataType": [{"machine_name": "Mac mini", "chip_type": "Apple M6"}]})
+        self.assertEqual(agent.parse_hardware_model_name(doc), "Mac mini")
+        self.assertIsNone(agent.parse_hardware_model_name(""))
+        self.assertIsNone(agent.parse_hardware_model_name("{}"))
+        self.assertEqual(agent.parse_gpu_core_count('  "gpu-core-count" = 12\n'), 12)
+        self.assertIsNone(agent.parse_gpu_core_count(""))
+
+
+class UnprivilegedGpuTests(unittest.TestCase):
+    def test_device_utilization_parser(self):
+        text = '"PerformanceStatistics" = {"Tiler Utilization %"=3,"Device Utilization %"=99,"Renderer Utilization %"=97}'
+        self.assertEqual(agent.parse_gpu_device_utilization(text), 99.0)
+        self.assertIsNone(agent.parse_gpu_device_utilization(""))
+        self.assertIsNone(agent.parse_gpu_device_utilization('"Device Utilization %"=400'))
+
+    def test_system_power_parser_rejects_missing_and_absurd(self):
+        self.assertEqual(agent.parse_smc_system_power("CPU die temperature: 40.00 C\nSystem power: 5.49 W\n"), 5.49)
+        self.assertIsNone(agent.parse_smc_system_power(""))
+        self.assertIsNone(agent.parse_smc_system_power(None))
+        self.assertIsNone(agent.parse_smc_system_power("System power: 0.00 W"))
+        self.assertIsNone(agent.parse_smc_system_power("System power: 99999.00 W"))
+
+    def test_only_measured_values_fill_the_block_and_clear_their_gap(self):
+        block, gaps = agent.gpu_stats(False)
+        agent.apply_unprivileged_gpu(block, gaps, utilization=None, gpu_watts=3.5, system_watts=None)
+        self.assertIsNone(block["activePercent"])
+        self.assertEqual(block["powerW"], 3.5)
+        self.assertNotIn("systemPowerW", block)
+        metrics = {gap["metric"] for gap in gaps}
+        self.assertIn("gpu.utilization", metrics)
+        self.assertNotIn("gpu.power", metrics)
+        self.assertEqual(block["sources"], {"powerW": "ioreport"})
+
+    def test_energy_meter_without_ioreport_reports_nothing(self):
+        meter = agent.GpuEnergyMeter()
+        meter._failed = True
+        self.assertIsNone(meter.watts())
 
 
 if __name__ == "__main__":

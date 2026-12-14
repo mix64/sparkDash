@@ -35,6 +35,16 @@ test("low power needs a streak of consecutive gpu samples and resets", () => {
   assert.deepEqual(h.evaluate(m, "other"), []);
 });
 
+test("a Mac is not judged by the low-power rule (100% GPU at 6 W is a normal render)", () => {
+  const h = new HealthEvaluator();
+  const mac = { kind: "mac", gpu: { usage: 100, power: { draw: 6.4, limit: 0, systemDraw: 19 } } };
+  for (let i = 0; i < LOW_POWER_STREAK + 2; i++) assert.deepEqual(h.evaluate(mac, "gpu"), []);
+  // the same reading on a DGX still raises it
+  const dgx = { kind: "spark", gpu: mac.gpu };
+  for (let i = 0; i < LOW_POWER_STREAK - 1; i++) h.evaluate(dgx, "gpu");
+  assert.deepEqual(ids(h.evaluate(dgx, "gpu")), ["low-power"]);
+});
+
 const nv = (temperature, usage, draw) => ({ vendor: "nvidia", temperature, usage, power: { draw, limit: 200 } });
 const intelCard = (temperature, usage, draw) => ({ vendor: "intel", temperature, usage, power: { draw, limit: 200 } });
 const hostOf = (gpus) => ({

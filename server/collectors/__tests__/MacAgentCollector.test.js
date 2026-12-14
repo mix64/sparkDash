@@ -288,10 +288,68 @@ test("uptime and hardware come from the agent too", async () => {
   assert.equal(await collector.readBootTime(), 1790917878);
   const hw = await collector.detectHardware();
   assert.equal(hw.device, "Mac (Mac17,6)");
-  assert.equal(hw.cpuModel, "Apple M5 Max");
+  assert.equal(hw.cpuModel, "Apple M5 Max (6P + 12E)");
   assert.equal(hw.cpuCores, 18);
   assert.equal(hw.totalMemoryGB, 128);
   assert.equal(await collector.pingHost(), true);
+});
+
+/** An M6 agent snapshot: three core clusters, the model name, unprivileged GPU/power readings. */
+function m6Snapshot() {
+  const snap = structuredClone(snapshot);
+  snap.host = {
+    ...snap.host,
+    model: "Mac18,5",
+    chip: "Apple M6",
+    modelName: "Mac mini",
+    cpuCores: 12,
+    superCores: 2,
+    performanceCores: 4,
+    efficiencyCores: 6,
+    totalMemoryMB: 16384,
+  };
+  snap.cpu = { ...snap.cpu, temperature: 41.5, temperatureUnit: "celsius", temperatureSource: "smc" };
+  snap.gpu = {
+    ...snap.gpu,
+    powermetrics: "requires-root",
+    activePercent: 37,
+    powerW: 4.2,
+    combinedPowerW: null,
+    systemPowerW: 12.34,
+    sources: { activePercent: "ioreg", powerW: "ioreport", systemPowerW: "smc" },
+    temperature: 39.25,
+    temperatureUnit: "celsius",
+    temperatureSource: "smc",
+  };
+  snap.unavailable = [
+    { metric: "ane.power", reason: "powermetrics requires root (run as a LaunchDaemon, or grant sudo -n)" },
+    { metric: "cpu.power", reason: "powermetrics requires root (run as a LaunchDaemon, or grant sudo -n)" },
+  ];
+  return snap;
+}
+
+test("M6: unprivileged GPU busy, GPU power, system power and SMC temperatures are published", async () => {
+  const collector = new MacAgentCollector({ ...spark }, {
+    fetchImpl: async () => ({ ok: true, json: async () => m6Snapshot() }),
+    exec: async () => "",
+    sleep: async () => {},
+  });
+  const [gpu, cpu, hw] = await Promise.all([collector.collectGpu(), collector.collectCpu(), collector.detectHardware()]);
+  assert.equal(gpu.usage, 37);
+  assert.equal(gpu.power.draw, 4.2);
+  assert.equal(gpu.power.systemDraw, 12.3);
+  assert.equal(gpu.temperature, 39.25);
+  assert.equal(gpu.powermetricsAvailable, true, "busy and power are measured without root");
+  assert.equal(gpu.metricAvailability.usage, true);
+  assert.equal(gpu.metricAvailability.powerDraw, true);
+  assert.equal(isUnavailable(gpu.unavailable, "gpu.power"), false);
+  assert.equal(isUnavailable(gpu.unavailable, "gpu.temperature"), false);
+  assert.equal(cpu.temperature, 41.5);
+  assert.equal(cpu.draw, null, "CPU power still needs powermetrics");
+  assert.equal(hw.device, "Mac mini (Mac18,5)");
+  assert.equal(hw.cpuModel, "Apple M6 (2S + 4P + 6E)");
+  assert.equal(hw.cpuCores, 12);
+  assert.equal(hw.totalMemoryGB, 16);
 });
 
 test("agent down: SSH answers the vitals and the gap says the agent is gone", async () => {
@@ -697,4 +755,35 @@ test("MacAgentCollector forwards temperatureSource and CPU temperatureLabel from
   assert.equal(cpu.temperatureSource, "smc");
   assert.equal(gpu.temperature, 39.2);
   assert.equal(gpu.temperatureSource, "smc");
+});
+
+test("M6 with powermetrics: system draw is the SMC whole-Mac figure, combined CPU+GPU+ANE is the fallback", async () => {
+  const withPowermetrics = (systemPowerW) => {
+    const snap = m6Snapshot();
+    snap.gpu = {
+      ...snap.gpu,
+      powermetrics: "ok",
+      activePercent: 0.73,
+      freqMHz: 502,
+      powerW: 0,
+      cpuW: 0.5,
+      anePowerW: 0,
+      combinedPowerW: 0.5,
+      systemPowerW,
+      sources: systemPowerW === null ? undefined : { systemPowerW: "smc" },
+    };
+    snap.unavailable = [];
+    return snap;
+  };
+  const gpuFor = (snap) => new MacAgentCollector({ ...spark }, {
+    fetchImpl: async () => ({ ok: true, json: async () => snap }),
+    exec: async () => "",
+    sleep: async () => {},
+  }).collectGpu();
+  const smc = await gpuFor(withPowermetrics(3.52));
+  assert.equal(smc.power.systemDraw, 3.5);
+  assert.equal(smc.power.draw, 0);
+  assert.equal(smc.powermetricsAvailable, true);
+  const fallback = await gpuFor(withPowermetrics(null));
+  assert.equal(fallback.power.systemDraw, 0.5);
 });
