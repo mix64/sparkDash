@@ -15,7 +15,7 @@ function config(enabled: boolean): AlertsConfig {
     rules: [
       { id: "offline", source: "strip", name: "Unit offline", description: "d", defaults: { enabled: true, forSec: 60 }, overrides: {} },
       { id: "thermal", source: "health", name: "GPU temperature", description: "d", defaults: { enabled: true, forSec: 60 }, overrides: {} },
-      { id: "concurrency", source: "health", name: "Several models loaded", description: "d", defaults: { enabled: false, forSec: 300 }, overrides: {} },
+      { id: "link-speed", source: "health", name: "Slow network link", description: "d", defaults: { enabled: false, forSec: 300 }, overrides: {} },
     ],
     channels: [
       { id: "ch_1", name: "Phone", type: "ntfy", url: "http://ntfy.lan…opic", hasUrl: true, enabled: true, minSeverity: "warning", status: { lastSentAt: null, lastError: "HTTP 403", lastErrorAt: 1 } },
@@ -109,7 +109,7 @@ describe("AlertsDialog", () => {
     const health = d.querySelector('[aria-label="Health findings"]')!;
     expect(strip.querySelectorAll(".set-row").length).toBe(1);
     expect(health.querySelectorAll(".set-row").length).toBe(2);
-    expect(health.querySelector('[aria-label="Several models loaded notifications"]')!.getAttribute("aria-checked")).toBe("false");
+    expect(health.querySelector('[aria-label="Slow network link notifications"]')!.getAttribute("aria-checked")).toBe("false");
     expect(d.querySelectorAll('input[type="number"]').length).toBe(3);
     expect(d.textContent).not.toMatch(/°C/);
     // A stored failure is a status code, shown as such.

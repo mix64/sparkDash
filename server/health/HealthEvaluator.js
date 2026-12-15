@@ -41,25 +41,6 @@ const LOW_POWER_UTIL = 90;
  */
 const LOW_POWER_WATTS = 11;
 const LINK_MIN_MBPS = 1000;
-/**
- * Two backends can share a large unified pool without either being at risk: a
- * 512 GB Mac Studio serving two models with 135 GB still free is not running
- * out of memory. The finding keeps the original line (70 % in use) but only
- * while the absolute headroom is also small (under 64 GB), or fires on its own
- * once headroom drops under 15 % of the pool. On a 128 GB Spark 70 % already
- * means under 64 GB free, so smaller units are judged exactly as before. Sizes
- * are MB, the unit every collector reports total and available in.
- */
-const CONCURRENCY_PCT = 70;
-const CONCURRENCY_FREE_FRACTION = 0.15;
-const CONCURRENCY_FREE_FLOOR_MB = 64 * 1024;
-/**
- * A percentage is only used when a collector reported no usable total/available
- * pair: 85 % is the point where a large pool is down to a few percent of
- * headroom in practice, and it keeps older snapshots judged the same way.
- */
-const CONCURRENCY_FALLBACK_PCT = 85;
-
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /**
@@ -176,7 +157,6 @@ export class HealthEvaluator {
       this._lowPower(metrics?.kind === "mac" ? null : gpu, domain, out);
       this._memory(mem, out);
       this._kernelErrors(gpu, out);
-      this._concurrency(llm, mem, out);
       this._link(net, out);
       this._roce(metrics?.roce ?? null, out);
       this._nas(metrics?.nas ?? null, metrics?.nasThresholds ?? null, out);
@@ -325,41 +305,6 @@ export class HealthEvaluator {
         });
       }
     }
-  }
-
-  _concurrency(llm, mem, out) {
-    if (mem?.memoryPressure === "normal") return;
-    const serving = llm.filter((l) => l && l.available && l.modelId);
-    const ids = new Set(serving.map((l) => l.modelId));
-    if (ids.size < 2) return;
-    const avail = num(mem?.available);
-    const total = num(mem?.total);
-    const pct = num(mem?.percentage);
-    // Judge the free headroom where the collector reports it. A percentage alone
-    // cannot tell a 512 GB pool with 135 GB free from a 128 GB pool with 30 GB
-    // left, and the first is not a problem; the absolute pair can.
-    let tight;
-    if (avail != null && total != null && total > 0) {
-      const usedPct = pct != null ? pct : ((total - avail) / total) * 100;
-      tight =
-        (usedPct >= CONCURRENCY_PCT && avail < CONCURRENCY_FREE_FLOOR_MB) ||
-        avail < total * CONCURRENCY_FREE_FRACTION;
-    } else if (pct != null) {
-      tight = pct >= CONCURRENCY_FALLBACK_PCT;
-    } else {
-      return;
-    }
-    if (!tight) return;
-    // The detail keeps its one translatable shape (see server/i18n/messages.js);
-    // derive the percentage when an older snapshot carried only the pair.
-    const usedPct = pct != null ? Math.round(pct) : Math.round(((total - avail) / total) * 100);
-    out.push({
-      id: "concurrency",
-      severity: "warn",
-      title: "Several models are loaded on this node",
-      detail: `${ids.size} different models are serving while ${usedPct}% of memory is in use.`,
-      hint: "Heavy backends compete for the same unified memory. Stop the ones you are not using to avoid out-of-memory kills.",
-    });
   }
 
   _link(net, out) {

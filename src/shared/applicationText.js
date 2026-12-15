@@ -48,7 +48,6 @@ export function healthDetail(finding) {
     memory: [/^([\d.]+) GB available of ([\d.]+) GB\.$/, ["available", "total"]],
     xid: [/^A GPU or driver error was logged by the kernel within the last hour \((\d+) since boot\)\.(?: Latest: ([^\n]+)\.)?$/, ["count", "last"]],
     oom: [/^The kernel's OOM killer ended a process within the last hour \((\d+) since boot\)\.$/, ["count"]],
-    concurrency: [/^(\d+) different models are serving while (\d+)% of memory is in use\.$/, ["count", "percent"]],
     "link-speed": [/^([^\n]+) negotiated ([\d.]+) Mb\/s\.$/, ["device", "speed"]],
   };
   const entry = patterns[finding.id];

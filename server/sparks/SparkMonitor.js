@@ -127,7 +127,6 @@ const HEALTH_LABELS = {
   thermal: "GPU temperature",
   "low-power": "GPU power draw",
   memory: "Unified memory",
-  concurrency: "Model concurrency",
   "link-speed": "Network link speed",
   "roce-link": "RoCE link",
   "roce-loss": "RoCE packet loss",

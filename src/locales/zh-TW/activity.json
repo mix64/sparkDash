@@ -193,7 +193,6 @@
     "runningHot": "溫度偏高",
     "lowPower": "低功耗狀態",
     "lowMemory": "記憶體不足",
-    "concurrency": "載入過多模型",
     "linkSpeed": "連線速度過慢",
     "roceLink": "RoCE 連線中斷",
     "roceLoss": "RoCE 封包遺失",

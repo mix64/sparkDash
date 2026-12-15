@@ -53,11 +53,6 @@
       "hint": "Something ran out of memory. Lower the model's memory use or stop other workloads.",
       "detail": "The kernel's OOM killer ended a process within the last hour ({{count}} since boot)."
     },
-    "concurrency": {
-      "title": "Several models are loaded on this node",
-      "hint": "Heavy backends compete for the same unified memory. Stop the ones you are not using to avoid out-of-memory kills.",
-      "detail": "{{count}} different models are serving while {{percent}}% of memory is in use."
-    },
     "linkSpeed": {
       "title": "Network link is slower than 1 Gb/s",
       "hint": "Check the cable and the switch port. A cluster running over a degraded link slows every tensor-parallel step.",

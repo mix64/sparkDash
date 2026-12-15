@@ -36,7 +36,6 @@ export function useActivityLabels() {
     "health.thermal": t("type.runningHot"),
     "health.low-power": t("type.lowPower"),
     "health.memory": t("type.lowMemory"),
-    "health.concurrency": t("type.concurrency"),
     "health.link-speed": t("type.linkSpeed"),
     "health.roce-link": t("type.roceLink"),
     "health.roce-loss": t("type.roceLoss"),

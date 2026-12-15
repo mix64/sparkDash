@@ -171,7 +171,6 @@
     "runningHot": "Running hot",
     "lowPower": "Low power state",
     "lowMemory": "Low memory",
-    "concurrency": "Many models loaded",
     "linkSpeed": "Slow link",
     "roceLink": "RoCE link down",
     "roceLoss": "RoCE packet loss",

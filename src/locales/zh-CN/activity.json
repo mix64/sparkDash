@@ -193,7 +193,6 @@
     "runningHot": "温度过高",
     "lowPower": "低功耗状态",
     "lowMemory": "内存不足",
-    "concurrency": "加载模型过多",
     "linkSpeed": "链路缓慢",
     "roceLink": "RoCE 链路中断",
     "roceLoss": "RoCE 丢包",

@@ -193,7 +193,6 @@
     "runningHot": "고온 작동 중",
     "lowPower": "저전력 상태",
     "lowMemory": "메모리 부족",
-    "concurrency": "많은 모델이 로드됨",
     "linkSpeed": "느린 링크",
     "roceLink": "RoCE 링크 끊김",
     "roceLoss": "RoCE 패킷 손실",

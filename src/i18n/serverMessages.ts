@@ -48,7 +48,6 @@ export function renderServerMessage(t: (key: string, options?: Record<string, un
     case "health.memory.detail": return typeof meta.params?.available === "string" && typeof meta.params?.total === "string" ? t("health.memory.detail", meta.params) : fallback;
     case "health.xid.detail": return typeof meta.params?.count === "string" ? t("health.xid.detail", meta.params) + (meta.params?.last ? t("health.xid.latest", { last: meta.params.last }) : "") : fallback;
     case "health.oom.detail": return typeof meta.params?.count === "string" ? t("health.oom.detail", meta.params) : fallback;
-    case "health.concurrency.detail": return typeof meta.params?.count === "string" && typeof meta.params?.percent === "string" ? t("health.concurrency.detail", meta.params) : fallback;
     case "health.link-speed.detail": return typeof meta.params?.device === "string" && typeof meta.params?.speed === "string" ? t("health.linkSpeed.detail", meta.params) : fallback;
     case "health.thermal.hint": return overviewT?.("health.thermal.hint") ?? fallback;
     case "health.low-power.title.warn": return t("health.lowPower.title");
@@ -60,8 +59,6 @@ export function renderServerMessage(t: (key: string, options?: Record<string, un
     case "health.xid.hint": return t("health.xid.hint");
     case "health.oom.title.critical": return t("health.oom.title");
     case "health.oom.hint": return t("health.oom.hint");
-    case "health.concurrency.title.warn": return t("health.concurrency.title");
-    case "health.concurrency.hint": return t("health.concurrency.hint");
     case "health.link-speed.title.warn": return t("health.linkSpeed.title");
     case "health.link-speed.hint": return t("health.linkSpeed.hint");
     case "health.roce-link.title.critical": return t("health.roceLink.title", { count: meta.params?.count });
@@ -100,7 +97,6 @@ const FINDINGS = new Map<string, { warn?: string; critical?: string }>([
   ["health.oom", { critical: "Kernel killed a process (out of memory)" }],
   ["health.xid", { critical: "NVIDIA Xid error" }],
   ["health.low-power", { warn: "GPU has high utilisation with low power draw" }],
-  ["health.concurrency", { warn: "Several models are loaded on this node" }],
   ["health.link-speed", { warn: "Network link is slower than 1 Gb/s" }],
 ]);
 

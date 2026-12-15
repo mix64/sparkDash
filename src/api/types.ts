@@ -343,7 +343,7 @@ export type CpuClockStatus =
 
 /** One health finding for a Spark (server rules in server/health/HealthEvaluator.js). */
 export interface HealthFinding {
-  id: "thermal" | "low-power" | "memory" | "xid" | "oom" | "concurrency" | "link-speed" | "roce-link" | "roce-loss" | "roce-pressure";
+  id: "thermal" | "low-power" | "memory" | "xid" | "oom" | "link-speed" | "roce-link" | "roce-loss" | "roce-pressure";
   severity: "warn" | "critical";
   title: string;
   detail: string;
