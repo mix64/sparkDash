@@ -5,10 +5,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildProgram, parseDirsOutput, parseStatusOutput } from "../commands.js";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 const runHere = (name, args = []) => execFileSync("sh", ["-c", buildProgram(name, { args })], { encoding: "utf8" });
 
-test("dirs.sh lists real folders only, not files or symbolic links", () => {
+test("dirs.sh lists real folders only, not files or symbolic links", { skip: LINUX_ONLY }, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sd-dirs-"));
   try {
     fs.mkdirSync(path.join(root, "models"));

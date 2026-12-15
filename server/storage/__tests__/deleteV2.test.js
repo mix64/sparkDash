@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { buildProgram, parseQuarantineOutput, programResult } from "../commands.js";
 import { StorageManager } from "../StorageManager.js";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 const isRoot = process.getuid?.() === 0;
 const REAL_PERL = (() => {
@@ -125,7 +126,7 @@ function tree(sb, name = "proj") {
   return top;
 }
 
-test("a delete is staged in a private folder, checked, deleted, and leaves no record behind", { skip }, () => {
+test("a delete is staged in a private folder, checked, deleted, and leaves no record behind", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -149,7 +150,7 @@ test("a delete is staged in a private folder, checked, deleted, and leaves no re
   }
 });
 
-test("without renameat2, mv -n --no-copy -T is used after its self-test", { skip }, () => {
+test("without renameat2, mv -n --no-copy -T is used after its self-test", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     fs.writeFileSync(path.join(sb.bin, "uname"), "#!/bin/sh\necho mystery-cpu\n", { mode: 0o755 });
@@ -163,7 +164,7 @@ test("without renameat2, mv -n --no-copy -T is used after its self-test", { skip
   }
 });
 
-test("the no-replace rename refuses an occupied name and changes nothing", { skip }, () => {
+test("the no-replace rename refuses an occupied name and changes nothing", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const nr = { arm64: 276, aarch64: 276, x64: 316 }[process.arch];
@@ -186,7 +187,7 @@ test("the no-replace rename refuses an occupied name and changes nothing", { ski
   }
 });
 
-test("a folder with SSH keys anywhere inside is refused after staging and put back unchanged", { skip }, () => {
+test("a folder with SSH keys anywhere inside is refused after staging and put back unchanged", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -207,7 +208,7 @@ test("a folder with SSH keys anywhere inside is refused after staging and put ba
   }
 });
 
-test("a protected location inside the item is refused before anything moves, also through a symlink", { skip }, () => {
+test("a protected location inside the item is refused before anything moves, also through a symlink", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -237,7 +238,7 @@ test("a protected location inside the item is refused before anything moves, als
   }
 });
 
-test("symlink swap: replacing the parent with a symlink after it was opened cannot redirect the delete", { skip }, () => {
+test("symlink swap: replacing the parent with a symlink after it was opened cannot redirect the delete", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const par = path.join(sb.data, "par");
@@ -261,7 +262,7 @@ test("symlink swap: replacing the parent with a symlink after it was opened cann
   }
 });
 
-test("staged root identity: an item swapped in just before the rename is not deleted, and stays staged", { skip }, () => {
+test("staged root identity: an item swapped in just before the rename is not deleted, and stays staged", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -279,7 +280,7 @@ test("staged root identity: an item swapped in just before the rename is not del
   }
 });
 
-test("put back re-checks the staged entry: a substitute swapped in during the check stays staged", { skip }, () => {
+test("put back re-checks the staged entry: a substitute swapped in during the check stays staged", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -305,7 +306,7 @@ test("put back re-checks the staged entry: a substitute swapped in during the ch
   }
 });
 
-test("restore re-checks the staged entry right before renaming it back", { skip }, () => {
+test("restore re-checks the staged entry right before renaming it back", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -330,7 +331,7 @@ test("restore re-checks the staged entry right before renaming it back", { skip 
   }
 });
 
-test("rename-back conflict: the payload stays staged, is listed, and can be restored once the name is free", { skip }, () => {
+test("rename-back conflict: the payload stays staged, is listed, and can be restored once the name is free", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -377,7 +378,7 @@ test("rename-back conflict: the payload stays staged, is listed, and can be rest
   }
 });
 
-test("crash between writing the record and the staging rename: the item never moved, the record only needs dismissing", { skip }, () => {
+test("crash between writing the record and the staging rename: the item never moved, the record only needs dismissing", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -400,7 +401,7 @@ test("crash between writing the record and the staging rename: the item never mo
   }
 });
 
-test("crash right after the staging rename: the payload is listed as staged and can be restored", { skip }, () => {
+test("crash right after the staging rename: the payload is listed as staged and can be restored", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -420,7 +421,7 @@ test("crash right after the staging rename: the payload is listed as staged and 
   }
 });
 
-test("crash between the checks and rm: the staged payload can be deleted from Needs attention", { skip }, () => {
+test("crash between the checks and rm: the staged payload can be deleted from Needs attention", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -438,7 +439,7 @@ test("crash between the checks and rm: the staged payload can be deleted from Ne
   }
 });
 
-test("crash in the middle of rm: listed as interrupted, and what is left can be put back", { skip }, () => {
+test("crash in the middle of rm: listed as interrupted, and what is left can be put back", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -469,7 +470,7 @@ exec /bin/rm "$@"
   }
 });
 
-test("crash after rm, before the record is removed: the record says it is gone and is dismissed", { skip }, () => {
+test("crash after rm, before the record is removed: the record says it is gone and is dismissed", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -484,7 +485,7 @@ test("crash after rm, before the record is removed: the record says it is gone a
   }
 });
 
-test("staging ancestor swap after validation: the delete still acts on the pinned staging folder", { skip }, () => {
+test("staging ancestor swap after validation: the delete still acts on the pinned staging folder", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -507,7 +508,7 @@ test("staging ancestor swap after validation: the delete still acts on the pinne
   }
 });
 
-test("staging refused (home not private): an ordinary delete falls back to the pinned parent", { skip }, () => {
+test("staging refused (home not private): an ordinary delete falls back to the pinned parent", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     fs.chmodSync(sb.home, 0o777);
@@ -526,7 +527,7 @@ test("staging refused (home not private): an ordinary delete falls back to the p
   }
 });
 
-test("a folder the account may not move falls back to deleting in place and reports what is left", { skip }, () => {
+test("a folder the account may not move falls back to deleting in place and reports what is left", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   const ro = path.join(sb.data, "ro");
   try {
@@ -549,7 +550,7 @@ function check(dir, name, acct) {
   return execFileSync(REAL_PERL, [HELPER, "check", name, id, "1", String(acct), String(nr)], { cwd: dir, encoding: "utf8", input: "" }).trim();
 }
 
-test("as root, a tree another account can write to is refused: owner, world-writable, group, ACL", { skip }, () => {
+test("as root, a tree another account can write to is refused: owner, world-writable, group, ACL", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const me = process.getuid();
@@ -586,7 +587,7 @@ test("as root, a tree another account can write to is refused: owner, world-writ
   }
 });
 
-test("administrator folder delete: refused without the acknowledgement, checked for other writers with it", { skip }, () => {
+test("administrator folder delete: refused without the acknowledgement, checked for other writers with it", { skip: LINUX_ONLY || skip }, () => {
   // Real root is in deleteV2.mounts.test.js. Here a stand-in `id -u` says 0 for the program itself only (the
   // account part before "sudo" still sees the real account), so the order of the checks can be seen as is.
   const sb = sandbox();
@@ -623,7 +624,7 @@ test("administrator folder delete: refused without the acknowledgement, checked 
   }
 });
 
-test("dismissing a record never deletes: forget is refused once something is staged again (gone, then staged)", { skip }, () => {
+test("dismissing a record never deletes: forget is refused once something is staged again (gone, then staged)", { skip: LINUX_ONLY || skip }, () => {
   const sb = sandbox();
   try {
     const top = tree(sb);
@@ -689,7 +690,7 @@ test("a record that points outside SparkDash's staging folders is refused for re
   }
 });
 
-test("a restore destination in a protected place is refused: by the dashboard's policy, and on the unit", { skip }, async () => {
+test("a restore destination in a protected place is refused: by the dashboard's policy, and on the unit", { skip: LINUX_ONLY || skip }, async () => {
   const sb = sandbox();
   try {
     // A real staged payload in the real staging folder, with a crafted original path.

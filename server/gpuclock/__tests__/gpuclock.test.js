@@ -17,6 +17,7 @@ import {
   UNIT_NAME,
 } from "../commands.js";
 import { GpuClockManager, assertSupported, remoteCommand } from "../GpuClockManager.js";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 /** A temp tree with fake nvidia-smi, systemctl, sudo and crontab; the programs run
  * unprivileged against it. `narrowSudo` stands in for a unit whose only
@@ -200,7 +201,7 @@ test("the unit escapes systemd's $ and keeps the marker in sync with the cap", (
   assert.doesNotMatch(unit, /%s/);
 });
 
-test("apply without the service: caps the clock, writes the marker, installs no unit", () => {
+test("apply without the service: caps the clock, writes the marker, installs no unit", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     const res = sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 2200, persist: false }, sb.paths));
@@ -218,7 +219,7 @@ test("apply without the service: caps the clock, writes the marker, installs no 
   }
 });
 
-test("apply with the service: installs and enables the unit, which carries the cap", () => {
+test("apply with the service: installs and enables the unit, which carries the cap", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     const res = sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -239,7 +240,7 @@ test("apply with the service: installs and enables the unit, which carries the c
   }
 });
 
-test("switching to a root-owned cap removes the fallback marker before service stop", () => {
+test("switching to a root-owned cap removes the fallback marker before service stop", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     const home = path.join(sb.root, "home");
@@ -259,7 +260,7 @@ test("switching to a root-owned cap removes the fallback marker before service s
   }
 });
 
-test("switching the service off removes the unit and preserves the live cap in status after stop cleanup", () => {
+test("switching the service off removes the unit and preserves the live cap in status after stop cleanup", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -291,7 +292,7 @@ test("a cap above the GPU maximum is refused and nothing changes", () => {
   }
 });
 
-test("when nvidia-smi refuses the cap no service or marker is written", () => {
+test("when nvidia-smi refuses the cap no service or marker is written", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ lgcFails: true });
   try {
     const res = sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 2200, persist: true }, sb.paths));
@@ -315,7 +316,7 @@ test("a stale marker from an earlier boot is not reported as the current cap", (
   }
 });
 
-test("reset removes the service, the lock and the marker", () => {
+test("reset removes the service, the lock and the marker", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -465,7 +466,7 @@ test("status understands a unit installed by the standalone sparkLimiter script"
   }
 });
 
-test("a refused cap leaves an existing service and its marker exactly as they were", () => {
+test("a refused cap leaves an existing service and its marker exactly as they were", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ lgcFails: true });
   try {
     sb.write(`units/${UNIT_NAME}`, OLD_UNIT);
@@ -482,7 +483,7 @@ test("a refused cap leaves an existing service and its marker exactly as they we
   }
 });
 
-test("a service that fails to start is rolled back: previous unit restored, cap and marker stay truthful", () => {
+test("a service that fails to start is rolled back: previous unit restored, cap and marker stay truthful", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     sb.write(`units/${UNIT_NAME}`, OLD_UNIT);
@@ -499,7 +500,7 @@ test("a service that fails to start is rolled back: previous unit restored, cap 
   }
 });
 
-test("a first-time service that fails to start is removed again", () => {
+test("a first-time service that fails to start is removed again", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     sb.write("restart_fails", "1");
@@ -513,7 +514,7 @@ test("a first-time service that fails to start is removed again", () => {
   }
 });
 
-test("the same programs behave under dash and bash --posix", () => {
+test("the same programs behave under dash and bash --posix", { skip: LINUX_ONLY }, () => {
   for (const shell of ["dash", "bash"]) {
     try {
       execFileSync(shell, ["-c", "true"]);
@@ -534,7 +535,7 @@ test("the same programs behave under dash and bash --posix", () => {
   }
 });
 
-test("as a normal user every privileged step goes through sudo -n (real privilege path, fake sudo)", () => {
+test("as a normal user every privileged step goes through sudo -n (real privilege path, fake sudo)", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     const log = path.join(sb.root, "sudo.log");
@@ -564,7 +565,7 @@ test("as a normal user every privileged step goes through sudo -n (real privileg
   }
 });
 
-test("a narrow NOPASSWD rule for the nvidia-smi commands is enough to cap, read back and unlock", () => {
+test("a narrow NOPASSWD rule for the nvidia-smi commands is enough to cap, read back and unlock", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   const home = path.join(sb.root, "home");
   fs.mkdirSync(home);
@@ -632,7 +633,7 @@ exit 1
   );
 }
 
-test("reset refuses before unlocking when a root-written marker is out of reach of a narrowed sudo", (t) => {
+test("reset refuses before unlocking when a root-written marker is out of reach of a narrowed sudo", { skip: LINUX_ONLY }, (t) => {
   // The root-owned /run/sparkdash is a directory this user cannot write; root ignores mode bits.
   if (process.getuid?.() === 0) return t.skip("needs a non-root user: root can write any directory");
   const sb = sandbox({ cron: true });
@@ -693,7 +694,7 @@ test("reset refuses before unlocking when a root-written marker is out of reach 
   }
 });
 
-test("applying a new cap refuses before capping when a root-written marker is out of reach of a narrowed sudo", (t) => {
+test("applying a new cap refuses before capping when a root-written marker is out of reach of a narrowed sudo", { skip: LINUX_ONLY }, (t) => {
   // The root-owned /run/sparkdash is a directory this user cannot write; root ignores mode bits.
   if (process.getuid?.() === 0) return t.skip("needs a non-root user: root can write any directory");
   const sb = sandbox({ cron: true });
@@ -743,7 +744,7 @@ test("applying a new cap refuses before capping when a root-written marker is ou
   }
 });
 
-test("where only the narrow nvidia-smi rule is granted, keeping the cap installs an @reboot job", () => {
+test("where only the narrow nvidia-smi rule is granted, keeping the cap installs an @reboot job", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     const res = sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -770,7 +771,7 @@ test("where only the narrow nvidia-smi rule is granted, keeping the cap installs
   }
 });
 
-test("the @reboot job re-applies the cap at boot with no more privilege than the cap itself", () => {
+test("the @reboot job re-applies the cap at boot with no more privilege than the cap itself", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -788,7 +789,7 @@ test("the @reboot job re-applies the cap at boot with no more privilege than the
   }
 });
 
-test("with the narrow rule but no cron, keeping the cap is refused before anything is capped", () => {
+test("with the narrow rule but no cron, keeping the cap is refused before anything is capped", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true });
   try {
     const res = sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -803,7 +804,7 @@ test("with the narrow rule but no cron, keeping the cap is refused before anythi
   }
 });
 
-test("switching keep-after-reboot off drops the @reboot job and leaves the user's other jobs alone", () => {
+test("switching keep-after-reboot off drops the @reboot job and leaves the user's other jobs alone", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     sb.write("crontab", "0 4 * * * /usr/local/bin/backup.sh\n");
@@ -818,7 +819,7 @@ test("switching keep-after-reboot off drops the @reboot job and leaves the user'
   }
 });
 
-test("reset clears the @reboot job along with the cap and the marker", () => {
+test("reset clears the @reboot job along with the cap and the marker", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -844,7 +845,7 @@ test("status names the boot hook the unit can take: the service with root, cron 
   }
 });
 
-test("a crontab that cannot be read is never written back empty: apply and reset refuse first", () => {
+test("a crontab that cannot be read is never written back empty: apply and reset refuse first", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     const jobs = "0 4 * * * /usr/local/bin/backup.sh\n";
@@ -863,7 +864,7 @@ test("a crontab that cannot be read is never written back empty: apply and reset
   }
 });
 
-test("with root but neither systemd nor cron, keeping the cap is refused before anything is capped", () => {
+test("with root but neither systemd nor cron, keeping the cap is refused before anything is capped", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     fs.rmSync(path.join(sb.root, "systemd"), { recursive: true });
@@ -879,7 +880,7 @@ test("with root but neither systemd nor cron, keeping the cap is refused before 
   }
 });
 
-test("with only the narrow rule, a leftover boot service blocks the @reboot job before anything is capped", () => {
+test("with only the narrow rule, a leftover boot service blocks the @reboot job before anything is capped", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     const jobs = "0 4 * * * /usr/local/bin/backup.sh\n";
@@ -898,7 +899,7 @@ test("with only the narrow rule, a leftover boot service blocks the @reboot job 
   }
 });
 
-test("a crontab that stores the @reboot job with other clocks is reported as not installed and cleaned up", () => {
+test("a crontab that stores the @reboot job with other clocks is reported as not installed and cleaned up", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true, cronMangles: true });
   try {
     const jobs = "0 4 * * * /usr/local/bin/backup.sh\n";
@@ -922,7 +923,7 @@ function runRebootLine(sb) {
   return sb.shell(line.replace(/^@reboot /, "").replace(/\/bin\/sleep 20; /g, ""));
 }
 
-test("an @reboot job that cannot re-apply the cap at boot says so: failure marker, log line, status, cleared by the next good boot", () => {
+test("an @reboot job that cannot re-apply the cap at boot says so: failure marker, log line, status, cleared by the next good boot", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -958,7 +959,7 @@ test("an @reboot job that cannot re-apply the cap at boot says so: failure marke
   }
 });
 
-test("a failure marker is cleared by Apply and by Remove, and never reported without the job", () => {
+test("a failure marker is cleared by Apply and by Remove, and never reported without the job", { skip: LINUX_ONLY }, () => {
   for (const second of ["apply", "reset"]) {
     const sb = sandbox({ narrowSudo: true, cron: true });
     try {
@@ -983,7 +984,7 @@ test("a failure marker is cleared by Apply and by Remove, and never reported wit
   }
 });
 
-test("a sudo path with characters a crontab line cannot carry is refused before anything changes", () => {
+test("a sudo path with characters a crontab line cannot carry is refused before anything changes", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     const jobs = "0 4 * * * /usr/local/bin/backup.sh\n";
@@ -1007,7 +1008,7 @@ test("a sudo path with characters a crontab line cannot carry is refused before 
   }
 });
 
-test("only the line that ends in our tag is ours: user lines that mention it are kept", () => {
+test("only the line that ends in our tag is ours: user lines that mention it are kept", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     const jobs = [
@@ -1029,7 +1030,7 @@ test("only the line that ends in our tag is ours: user lines that mention it are
   }
 });
 
-test("a cap without keep-after-reboot is recorded before old hooks go, and a hook that cannot be removed is named", () => {
+test("a cap without keep-after-reboot is recorded before old hooks go, and a hook that cannot be removed is named", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -1047,7 +1048,7 @@ test("a cap without keep-after-reboot is recorded before old hooks go, and a hoo
   }
 });
 
-test("with root but no systemd, keeping the cap falls back to the @reboot job", () => {
+test("with root but no systemd, keeping the cap falls back to the @reboot job", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ cron: true });
   try {
     fs.rmSync(path.join(sb.root, "systemd"), { recursive: true });
@@ -1062,7 +1063,7 @@ test("with root but no systemd, keeping the cap falls back to the @reboot job", 
   }
 });
 
-test("installing the boot service removes an @reboot job left from a narrower rule", () => {
+test("installing the boot service removes an @reboot job left from a narrower rule", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     sb.write("crontab", "0 4 * * * /usr/local/bin/backup.sh\n");
@@ -1093,7 +1094,7 @@ test("a dropped connection keeps the unit busy for the hold time, then frees it"
   assert.equal((await m.apply(spark, { maxMHz: 1800 })).capMHz, 1800);
 });
 
-test("manual command: plain sudo that prompts, readable output, runs end to end", () => {
+test("manual command: plain sudo that prompts, readable output, runs end to end", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     const cmd = buildManualCommand("apply", { maxMHz: 1800, persist: true }, sb.paths);
@@ -1163,7 +1164,7 @@ exec "$@"
 const pwPaths = (sb) => ({ ...sb.paths, sandbox: false, systemctl: "systemctl", password: true });
 const pwEnv = (sb, pw) => ({ ...process.env, PATH: `${sb.bin}:${process.env.PATH}`, SPARKDASH_SUDO_PW: pw });
 
-test("with a sudo password: every privileged step pipes it to sudo -S, and nothing else ever sees it", () => {
+test("with a sudo password: every privileged step pipes it to sudo -S, and nothing else ever sees it", { skip: LINUX_ONLY }, () => {
   const sb = sandbox();
   try {
     const log = installFakeSudo(sb);
@@ -1339,7 +1340,7 @@ echo "woke $n" >> ${sb.root}/calls.log
   return sb.shell(line.replace(/^@reboot /, "").replaceAll("/bin/sleep 20", sleep));
 }
 
-test("an @reboot job whose line is dropped or replaced while it waits exits without touching the GPU or the markers", () => {
+test("an @reboot job whose line is dropped or replaced while it waits exits without touching the GPU or the markers", { skip: LINUX_ONLY }, () => {
   const boot2 = "22222222-3333-4444-5555-666666666666";
   const cases = [
     ["remove", (sb) => buildResetProgram(sb.paths), null],
@@ -1370,7 +1371,7 @@ test("an @reboot job whose line is dropped or replaced while it waits exits with
   }
 });
 
-test("sandbox manual and password programs cannot discover the caller's crontab or home marker", () => {
+test("sandbox manual and password programs cannot discover the caller's crontab or home marker", { skip: LINUX_ONLY }, () => {
   const caller = fs.mkdtempSync(path.join(os.tmpdir(), "gpuclock-caller-"));
   const oldHome = process.env.HOME;
   const oldPath = process.env.PATH;
@@ -1399,7 +1400,7 @@ test("sandbox manual and password programs cannot discover the caller's crontab 
   }
 });
 
-test("service-file removal failure restores the cap and marker, or reports the failed restoration", () => {
+test("service-file removal failure restores the cap and marker, or reports the failed restoration", { skip: LINUX_ONLY }, () => {
   for (const restoration of ["ok", "lgc-failed", "marker-failed"]) {
     const sb = sandbox();
     try {
@@ -1434,7 +1435,7 @@ test("service-file removal failure restores the cap and marker, or reports the f
   }
 });
 
-test("an unreadable installed crontab fails status without hiding or modifying its hook", () => {
+test("an unreadable installed crontab fails status without hiding or modifying its hook", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     assert.equal(sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths)).RESULT, "ok");
@@ -1450,7 +1451,7 @@ test("an unreadable installed crontab fails status without hiding or modifying i
   }
 });
 
-test("a reboot job cannot change clocks or markers without verifying its installed token", () => {
+test("a reboot job cannot change clocks or markers without verifying its installed token", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -1466,7 +1467,7 @@ test("a reboot job cannot change clocks or markers without verifying its install
   }
 });
 
-test("cron persistence refuses password-only NVIDIA permission even with cached authentication", () => {
+test("cron persistence refuses password-only NVIDIA permission even with cached authentication", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ cron: true });
   try {
     const allowed = path.join(sb.root, "nopasswd");
@@ -1504,7 +1505,7 @@ exit 1
   }
 });
 
-test("an authorized NVIDIA rejection on the cron path remains a clock error, not an authorization error", () => {
+test("an authorized NVIDIA rejection on the cron path remains a clock error, not an authorization error", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true, lgcFails: true });
   try {
     const result = sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -1517,7 +1518,7 @@ test("an authorized NVIDIA rejection on the cron path remains a clock error, not
   }
 });
 
-test("missing flock refuses Apply and Remove before changing an existing cap or hook", () => {
+test("missing flock refuses Apply and Remove before changing an existing cap or hook", { skip: LINUX_ONLY }, () => {
   const sb = sandbox({ narrowSudo: true, cron: true });
   try {
     sb.run(buildApplyProgram({ minMHz: 0, maxMHz: 1800, persist: true }, sb.paths));
@@ -1544,7 +1545,7 @@ const waitForFile = async (file) => {
   }
 };
 
-test("Reset and newer Apply wait for an in-flight reboot GPU command before replacing its state", { timeout: 20000 }, async () => {
+test("Reset and newer Apply wait for an in-flight reboot GPU command before replacing its state", { timeout: 20000, skip: LINUX_ONLY }, async () => {
   for (const next of [null, 2000, 1800]) {
     const sb = sandbox({ narrowSudo: true, cron: true });
     const children = [];

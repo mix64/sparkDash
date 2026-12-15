@@ -15,6 +15,7 @@ import { ElevatedDeleteAcks } from "../ackStore.js";
 import { bulkDeleteSummary, registerStorageRoutes } from "../routes.js";
 import { MAX_BULK_DELETE_PATHS, StorageManager, parseDeletePaths } from "../StorageManager.js";
 import { SudoVault } from "../sudoVault.js";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 const spark = { id: "s1", name: "Spark One", kind: "spark", platform: "linux", ssh: { user: "me", host: "10.0.0.5" } };
 const ACCOUNT = "me@10.0.0.5:22";
@@ -437,7 +438,7 @@ const REAL_PERL = (() => {
 })();
 const skipReal = !REAL_PERL ? "perl is not installed" : process.getuid?.() === 0 ? "runs as an ordinary account" : false;
 
-test("real program: several files and folders are deleted one by one in a sandbox, the rest reported", { skip: skipReal }, async () => {
+test("real program: several files and folders are deleted one by one in a sandbox, the rest reported", { skip: LINUX_ONLY || skipReal }, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "delmany-"));
   try {
     const home = path.join(root, "home");

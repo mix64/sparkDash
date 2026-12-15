@@ -12,6 +12,7 @@ import { buildRunProgram, buildStatusProgram, buildInstallProgram, encodeToolEva
 import { toolEvalSpawn } from "../spawn.js";
 import { defaultSpawn } from "../../llmlaunch/LauncherManager.js";
 import { installFakeTool } from "./fakeTool.js";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 
@@ -186,7 +187,7 @@ function startRun(mgr, store, { argv = ["--short"], env = {}, type = "tool-eval"
   return { id, started };
 }
 
-test("pipeline: a run streams progress events, finishes, and its result is cached with a summary", async () => {
+test("pipeline: a run streams progress events, finishes, and its result is cached with a summary", { skip: LINUX_ONLY }, async () => {
   const home = tmp("te-home-");
   installFakeTool(home);
   const { mgr, store, events } = realManager(home);
@@ -221,7 +222,7 @@ test("pipeline: a run streams progress events, finishes, and its result is cache
   assert.ok(events.some((e) => e.type === "tooleval.run.completed" && /score 50/.test(e.message)));
 });
 
-test("pipeline: stopping a long run ends it as 'stopped'", async () => {
+test("pipeline: stopping a long run ends it as 'stopped'", { skip: LINUX_ONLY }, async () => {
   const home = tmp("te-home-");
   installFakeTool(home);
   const { mgr, store } = realManager(home);
@@ -234,7 +235,7 @@ test("pipeline: stopping a long run ends it as 'stopped'", async () => {
   assert.equal(store.get(id).status, "stopped");
 });
 
-test("pipeline: closing the watcher leaves the run going; refresh then settles it", async () => {
+test("pipeline: closing the watcher leaves the run going; refresh then settles it", { skip: LINUX_ONLY }, async () => {
   const home = tmp("te-home-");
   installFakeTool(home);
   const { mgr, store } = realManager(home);
@@ -252,7 +253,7 @@ test("pipeline: closing the watcher leaves the run going; refresh then settles i
   assert.notEqual(store.get(id).status, "running");
 });
 
-test("pipeline: a second run is refused while one is running; status, probe and dry-run work", async () => {
+test("pipeline: a second run is refused while one is running; status, probe and dry-run work", { skip: LINUX_ONLY }, async () => {
   const home = tmp("te-home-");
   installFakeTool(home);
   const { mgr, store } = realManager(home);
@@ -386,7 +387,7 @@ test("long free text is stored as a fingerprint, not in full", () => {
   assert.ok(r.argv.includes(big));
 });
 
-test("commands: ~/ is expanded only after path flags, not in free text", async () => {
+test("commands: ~/ is expanded only after path flags, not in free text", { skip: LINUX_ONLY }, async () => {
   const home = tmp("te-home-");
   installFakeTool(home);
   const { mgr } = realManager(home);
@@ -458,7 +459,7 @@ test("store: results are only written for runs that still exist; eviction is rep
   assert.equal(store.loadResult("te-20260101-000000-aaaa"), null);
 });
 
-test("stale pid: an existing exit file means the run is not alive, and the wrapper removes the pid file", async () => {
+test("stale pid: an existing exit file means the run is not alive, and the wrapper removes the pid file", { skip: LINUX_ONLY }, async () => {
   const home = tmp("te-home-");
   installFakeTool(home);
   const { mgr, store } = realManager(home);

@@ -9,6 +9,7 @@ import { buildProgram, parseContextOutput, parseDockerListOutput, parseStatusOut
 import { FEATURES, classifyContext, featureTable, supports, transportOf } from "../context.js";
 import { registerStorageRoutes } from "../routes.js";
 import { StorageManager } from "../StorageManager.js";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 const BOOT = "f1a8e17a-97f7-4384-afb7-3e7fddba0acb";
 const answer = (over = {}) => {
@@ -74,7 +75,7 @@ function fakeTools({ sudoOk = false, buildx = true } = {}) {
   return bin;
 }
 
-test("the real context program runs as this account and reports what this machine has", () => {
+test("the real context program runs as this account and reports what this machine has", { skip: LINUX_ONLY }, () => {
   const bin = fakeTools({ sudoOk: true });
   try {
     const out = execFileSync("/bin/sh", ["-c", buildProgram("context")], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });

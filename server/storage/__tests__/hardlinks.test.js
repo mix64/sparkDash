@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { buildProgram, parseScanOutput } from "../commands.js";
 import { StorageManager } from "../StorageManager.js";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 const hasPerl = (() => { try { execFileSync("perl", ["-e", "1"]); return true; } catch { return false; } })();
 const skip = !hasPerl && "needs perl";
@@ -25,7 +26,7 @@ const scan = (root, depth = 3, par = 4) => {
 const du = (p) => Number(spawnSync("du", ["-sB1", "-x", p], { encoding: "utf8" }).stdout.split("\t")[0]);
 const frees = (x) => x.bytes - x.sharedBytes;
 
-test("a file hard-linked into a second folder is counted once, shown as shared in each, and frees nothing", { skip }, () => {
+test("a file hard-linked into a second folder is counted once, shown as shared in each, and frees nothing", { skip: LINUX_ONLY || skip }, () => {
   const t = tree();
   try {
     file(t.p("one/big.bin"), 64 * MiB);
@@ -57,7 +58,7 @@ test("a file hard-linked into a second folder is counted once, shown as shared i
   }
 });
 
-test("the layout from the bug report: a folder made only of links to another folder's files", { skip }, () => {
+test("the layout from the bug report: a folder made only of links to another folder's files", { skip: LINUX_ONLY || skip }, () => {
   const t = tree();
   try {
     for (const [n, mib] of [["a", 30], ["b", 20], ["c", 5]]) file(t.p("hub/blobs", n), mib * MiB, n);
@@ -78,7 +79,7 @@ test("the layout from the bug report: a folder made only of links to another fol
   }
 });
 
-test("links all inside one folder are not shared, and are counted once", { skip }, () => {
+test("links all inside one folder are not shared, and are counted once", { skip: LINUX_ONLY || skip }, () => {
   const t = tree();
   try {
     file(t.p("pkg/store/x.bin"), 16 * MiB);
@@ -97,7 +98,7 @@ test("links all inside one folder are not shared, and are counted once", { skip 
   }
 });
 
-test("three links: deleting two folders frees nothing until the last link goes", { skip }, () => {
+test("three links: deleting two folders frees nothing until the last link goes", { skip: LINUX_ONLY || skip }, () => {
   const t = tree();
   try {
     file(t.p("a/f"), 12 * MiB);
@@ -116,7 +117,7 @@ test("three links: deleting two folders frees nothing until the last link goes",
   }
 });
 
-test("links deeper than the depth limit, and small linked files, are still accounted for", { skip }, () => {
+test("links deeper than the depth limit, and small linked files, are still accounted for", { skip: LINUX_ONLY || skip }, () => {
   const t = tree();
   try {
     // Deep links (beyond depth 2) and many small hard-linked files (under 1 MiB, which are summed, not listed).
@@ -141,7 +142,7 @@ test("links deeper than the depth limit, and small linked files, are still accou
   }
 });
 
-test("sparse files are measured by what they occupy on disk", { skip }, () => {
+test("sparse files are measured by what they occupy on disk", { skip: LINUX_ONLY || skip }, () => {
   const t = tree();
   try {
     fs.mkdirSync(t.p("s"));
@@ -156,7 +157,7 @@ test("sparse files are measured by what they occupy on disk", { skip }, () => {
   }
 });
 
-test("many folders measured at once never garble each other's records", { skip }, () => {
+test("many folders measured at once never garble each other's records", { skip: LINUX_ONLY || skip }, () => {
   const t = tree();
   try {
     // Hundreds of units, each with a hard-linked file pair, so many workers write at the same time.

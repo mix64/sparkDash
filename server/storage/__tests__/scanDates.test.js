@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { buildProgram, parseScanOutput, totalsFromAtoms } from "../commands.js";
 import { StorageManager } from "../StorageManager.js";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 const hasPerl = (() => { try { execFileSync("perl", ["-e", "1"]); return true; } catch { return false; } })();
 const isRoot = process.getuid?.() === 0;
@@ -64,7 +65,7 @@ function datedTree() {
 
 const sec = (t) => Math.trunc(t);
 
-test("each folder's date is the newest time of anything inside it, exactly what find says, at every depth", { skip: !hasPerl && "needs perl" }, () => {
+test("each folder's date is the newest time of anything inside it, exactly what find says, at every depth", { skip: LINUX_ONLY || (!hasPerl && "needs perl") }, () => {
   const t = datedTree();
   try {
     for (const depth of [1, 2, 3, 4]) {
@@ -90,7 +91,7 @@ test("each folder's date is the newest time of anything inside it, exactly what 
   }
 });
 
-test("the one-at-a-time scan records no dates, and says so", () => {
+test("the one-at-a-time scan records no dates, and says so", { skip: LINUX_ONLY }, () => {
   const t = datedTree();
   try {
     const r = scan(t.root, 3, 1);

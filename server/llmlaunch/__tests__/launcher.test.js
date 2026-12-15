@@ -8,6 +8,7 @@ import { validateDir, validateScriptName, normalizeLauncherInput, slugify } from
 import { LineSplitter, LauncherManager, stripAnsi } from "../LauncherManager.js";
 import { LauncherStore } from "../LauncherStore.js";
 import { buildStartCommand, LOG_MAX_BYTES } from "../commands.js";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 function tmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -158,7 +159,7 @@ test("start streams the script output and reports exit 0 without leaking the exi
   assert.deepEqual(mgr.readJob("s1", started.job.id, last).lines, []);
 });
 
-test("completion drains a delayed follower, including the final unterminated line", async () => {
+test("completion drains a delayed follower, including the final unterminated line", { skip: LINUX_ONLY }, async () => {
   const home = tmpDir("sd-home-");
   try {
     const bin = path.join(home, "bin");

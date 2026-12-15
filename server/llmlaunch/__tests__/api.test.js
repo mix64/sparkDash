@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import test from "node:test";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 async function freePort() {
   const server = createServer();
@@ -80,7 +81,7 @@ function script(dir, name, body) {
   fs.writeFileSync(path.join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
 }
 
-test("register, start, stream, stop and remove an LLM through the HTTP API", async (t) => {
+test("register, start, stream, stop and remove an LLM through the HTTP API", { skip: LINUX_ONLY }, async (t) => {
   const { port, tmp } = await startServer(t);
   const created = await api(port, "/api/sparks", {
     method: "POST",

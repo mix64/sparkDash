@@ -9,6 +9,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import test from "node:test";
 import { installFakeTool } from "./fakeTool.js";
+import { LINUX_ONLY } from "../../__tests__/linuxOnly.js";
 
 async function freePort() {
   const server = createServer();
@@ -80,7 +81,7 @@ async function until(fn, ms = 20_000) {
   throw new Error("timed out");
 }
 
-test("Tool Eval over HTTP: spec, status, preview, validation, a streamed run, its result, and delete", async (t) => {
+test("Tool Eval over HTTP: spec, status, preview, validation, a streamed run, its result, and delete", { skip: LINUX_ONLY }, async (t) => {
   const { port } = await startServer(t);
   const created = await api(port, "/api/sparks", {
     method: "POST",

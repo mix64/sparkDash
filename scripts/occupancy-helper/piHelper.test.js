@@ -6,6 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createOccupancyHelper, isMainModule } from './index.js';
 import { HARNESSES, harnessById } from '../../server/occupancy/catalog.js';
+import { LINUX_ONLY } from '../../server/__tests__/linuxOnly.js';
 
 const NOW = 1_800_000_000_000;
 const uuid = n => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -91,7 +92,7 @@ test('a Pi-only helper still refuses an all-interface bind', () => {
   assert.throws(() => createOccupancyHelper({ adapters: 'pi', host: '0.0.0.0', token: 't' }).start(), /all interfaces/);
 });
 
-test('entrypoint detection survives a symlinked path', async t => {
+test('entrypoint detection survives a symlinked path', { skip: LINUX_ONLY }, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'sparkdash-pi-symlink-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const real = path.join(root, 'index.js');
