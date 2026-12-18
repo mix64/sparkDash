@@ -237,7 +237,7 @@
   },
   "gpuClock": {
     "title": "GPU clock cap",
-    "help": "すべてのSparkのGPUグラフィックスクロックを一括で制限します（nvidia-smi -lgc）。設定したい状態（フルキャパシティまたは 1800–2400 MHz）を選択し、「Save」で適用します。オフラインまたはGPU非搭載のユニットはスキップされ、報告されます。",
+    "help": "すべてのSparkのGPUグラフィックスクロックを一括で制限します（nvidia-smi -lgc）。設定したい状態（フルキャパシティ、1500 MHz、または 1800–2400 MHz）を選択し、「Save」で適用します。オフラインまたはGPU非搭載のユニットはスキップされ、報告されます。",
     "reading": "Reading the fleet…",
     "unknown": "現在、クロックを報告しているユニットはありません。設定を再度開いてください。",
     "nowMixed": "Now: mixed — {{caps}}{{unreadable}}",
@@ -277,5 +277,32 @@
   "timeFormat": {
     "title": "12時間表示",
     "help": "時刻を 9:04 PM の形式で表示します。オフにすると 21:04 のような24時間表示になります。アクティビティ、グラフ、ベンチマークなどの時刻に適用されます。"
+  },
+  "cpuClock": {
+    "title": "CPU clock cap",
+    "help": "すべてのSparkのCPUクロックを一括で制限します。設定したい状態（Full capacity または 1600–3400 MHz）を選択し、「Save」で適用します。CPUクロックの上限を設定できないユニットはスキップされ、報告されます。",
+    "reading": "各ユニットの状態を読み取り中…",
+    "unknown": "現在、CPUクロックを報告しているユニットはありません。設定を再度開いてください。",
+    "nowMixed": "現在：ユニットごとに異なります — {{caps}}{{unreadable}}",
+    "nowFull_one": "現在：{{count}}台が制限なし{{unreadable}}",
+    "nowFull_other": "現在：{{count}}台が制限なし{{unreadable}}",
+    "nowCapped_one": "現在：{{count}}台が上限 {{mhz}} MHz{{unreadable}}",
+    "nowCapped_other": "現在：{{count}}台が上限 {{mhz}} MHz{{unreadable}}",
+    "unreadable": "、{{count}}台は読み取り不可",
+    "states": "CPUクロック上限の選択肢",
+    "fullCapacity": "Full capacity",
+    "fullCapacityState": "制限なし",
+    "frequency": "{{mhz}} MHz",
+    "keepAfterReboot": "再起動後も保持 — 選択した上限を起動時に適用するサービスを、各ユニットにインストールします。",
+    "pending": "まだ適用されていません — 「Save」を押すとすべてのユニットに適用されます。",
+    "applying": "適用中…",
+    "requestFailed": "CPUクロックの変更リクエストに失敗しました",
+    "skipped": "、{{count}}台をスキップ",
+    "skippedReason": "{{id}}：スキップ — {{reason}}",
+    "kept": " — 再起動後も保持",
+    "incomplete": "変更を完了したユニットはありません — 一部の変更は適用された可能性があります{{skipped}}",
+    "nothingChanged": "{{total}}台のいずれも変更されませんでした{{skipped}}",
+    "resultFull": "制限を解除しました — {{total}}台中{{count}}台{{skipped}}",
+    "resultCapped": "上限を {{mhz}} MHz に設定しました — {{total}}台中{{count}}台{{skipped}}{{persistence}}"
   }
 }

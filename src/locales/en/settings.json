@@ -49,7 +49,7 @@
   },
   "gpuClock": {
     "title": "GPU clock cap",
-    "help": "Caps the GPU graphics clock on every Spark at once (nvidia-smi -lgc): pick the state they should be in — Full capacity or 1800–2400 MHz — and Save applies it. Offline or GPU-less units are skipped and reported.",
+    "help": "Caps the GPU graphics clock on every Spark at once (nvidia-smi -lgc): pick the state they should be in — Full capacity, 1500 MHz or 1800–2400 MHz — and Save applies it. Offline or GPU-less units are skipped and reported.",
     "reading": "Reading the fleet…",
     "unknown": "No unit reports its clock right now — reopen Settings to try again.",
     "nowMixed": "Now: mixed — {{caps}}{{unreadable}}",
@@ -77,6 +77,33 @@
     "nothingUnlocked": "Nothing changed — 0 of {{total}} units unlocked{{skipped}}",
     "nothingCapped": "Nothing changed — 0 of {{total}} units capped{{skipped}}",
     "resultFull": "Full capacity — {{count}} of {{total}} units{{skipped}}{{persistence}}",
+    "resultCapped": "Capped at {{mhz}} MHz — {{count}} of {{total}} units{{skipped}}{{persistence}}"
+  },
+  "cpuClock": {
+    "title": "CPU clock cap",
+    "help": "Caps the CPU clock on every Spark at once: pick the state they should be in — Full capacity or 1600–3400 MHz — and Save applies it. Units without a CPU clock limit are skipped and reported.",
+    "reading": "Reading the fleet…",
+    "unknown": "No unit reports its CPU clock right now — reopen Settings to try again.",
+    "nowMixed": "Now: mixed — {{caps}}{{unreadable}}",
+    "nowFull_one": "Now: full capacity on {{count}} unit{{unreadable}}",
+    "nowFull_other": "Now: full capacity on {{count}} units{{unreadable}}",
+    "nowCapped_one": "Now: capped at {{mhz}} MHz on {{count}} unit{{unreadable}}",
+    "nowCapped_other": "Now: capped at {{mhz}} MHz on {{count}} units{{unreadable}}",
+    "unreadable": ", {{count}} unreadable",
+    "states": "CPU clock cap states",
+    "fullCapacity": "Full capacity",
+    "fullCapacityState": "full capacity",
+    "frequency": "{{mhz}} MHz",
+    "keepAfterReboot": "Keep after reboot — the state you pick also installs a boot service on each unit",
+    "pending": "Not applied yet — press Save to change every unit.",
+    "applying": "Applying…",
+    "requestFailed": "CPU clock request failed",
+    "skipped": ", {{count}} skipped",
+    "skippedReason": "{{id}}: skipped — {{reason}}",
+    "kept": " — kept after reboot",
+    "incomplete": "No unit completed the requested change — some changes may have applied{{skipped}}",
+    "nothingChanged": "Nothing changed on any of the {{total}} units{{skipped}}",
+    "resultFull": "Full capacity — {{count}} of {{total}} units{{skipped}}",
     "resultCapped": "Capped at {{mhz}} MHz — {{count}} of {{total}} units{{skipped}}{{persistence}}"
   }
 }

@@ -31,13 +31,24 @@ const CODE_STATUS = {
 
 const httpError = (status, message, code) => Object.assign(new Error(message), { status, code });
 
+/**
+ * Why this unit cannot take a cap, or null when it can. Shared by the per-unit
+ * routes and the fleet batch, so both leave the same units alone.
+ * @param {object} spark registry entry
+ */
+export function cpuClockUnsupportedReason(spark) {
+  if (!spark) return "Spark not found";
+  if (spark.kind === "host" || spark.kind === "nas") return "CPU clock caps are only supported on Spark units";
+  if (spark.platform === "windows" || spark.platform === "darwin") {
+    return "CPU clock caps are only supported on Linux Spark units";
+  }
+  return null;
+}
+
 /** @param {object} spark registry entry */
 export function assertSupported(spark) {
-  if (!spark) throw httpError(404, "Spark not found");
-  if (spark.kind === "host") throw httpError(400, "CPU clock caps are only supported on Spark units");
-  if (spark.platform === "windows" || spark.platform === "darwin") {
-    throw httpError(400, "CPU clock caps are only supported on Linux Spark units");
-  }
+  const reason = cpuClockUnsupportedReason(spark);
+  if (reason) throw httpError(spark ? 400 : 404, reason);
 }
 
 const khzToMHz = (v) => (/^\d+$/.test(v ?? "") && Number(v) > 0 ? Math.round(Number(v) / 1000) : null);

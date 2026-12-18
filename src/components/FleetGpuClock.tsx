@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { fetchGpuClock, fetchSparks, resetFleetGpuClock, setFleetGpuClock } from "../api/client";
 import type { FleetGpuClockResult, GpuClockPersistKind, GpuClockStatus } from "../api/types";
 
-/** Fleet-wide GPU clock options: full capacity first, then 1800–2400 MHz in 100 MHz steps. */
-const CAP_PRESETS = [1800, 1900, 2000, 2100, 2200, 2300, 2400] as const;
+/** Fleet-wide GPU clock options: full capacity first, then 1500 MHz and 1800–2400 MHz in 100 MHz steps. */
+const CAP_PRESETS = [1500, 1800, 1900, 2000, 2100, 2200, 2300, 2400] as const;
 
 /**
  * How long one unit's status read may take before the row gives up on it. A
@@ -84,7 +84,7 @@ function bootHook({ service, cron }: ReadyStatus): BootHook {
 
 /**
  * Fleet-wide GPU clock cap in Settings. One row of states — Full capacity,
- * 1800–2400 MHz — with the one every Spark is on marked; picking another only
+ * 1500 MHz, 1800–2400 MHz — with the one every Spark is on marked; picking another only
  * selects it, and the dialog's **Save** applies it to each unit in turn. Same
  * manager and sudo rules as the per-unit GPU clock cap in Edit unit.
  */

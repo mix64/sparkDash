@@ -42,7 +42,7 @@ import { ElevatedDeleteAcks } from "./storage/ackStore.js";
 import { decryptSecret, encryptSecret } from "./secretsStore.js";
 import { registerStorageRoutes } from "./storage/routes.js";
 import { CpuClockManager } from "./cpuclock/CpuClockManager.js";
-import { registerCpuClockRoutes } from "./cpuclock/routes.js";
+import { registerCpuClockFleetRoute, registerCpuClockRoutes } from "./cpuclock/routes.js";
 import {
   backendForPort,
   decodeBenchManager,
@@ -285,6 +285,9 @@ const allowTest = createRateLimiter(20, 60_000);
 // Storage Manager reads have their own bucket: opening the image dialog checks every other Spark at
 // once, and the page also polls, so sharing the 20-a-minute test bucket made those checks fail.
 const allowStorageRead = createRateLimiter(120, 60_000);
+// Clock reads too: opening Settings reads the GPU and the CPU cap of every Spark at once, and Save
+// reads them again, which used up the test bucket after a couple of opens.
+const allowClockRead = createRateLimiter(120, 60_000);
 const allowDestructive = createRateLimiter(10, 60_000);
 /** Decode + prefill starts per principal (retries that 400/409 do not count). */
 const allowBench = createRateLimiter(20, 60_000);
@@ -2652,7 +2655,7 @@ registerGpuClockRoutes(app, {
   manager: gpuClockManager,
   registry,
   recordEvent,
-  allowRead: (req) => allowTest(principalKey(req)),
+  allowRead: (req) => allowClockRead(principalKey(req)),
   allowChange: (req) => allowDestructive(principalKey(req)) && allowGlobalDestructive(clientKey(req)),
   rejectLimited,
   allowPlainPassword: () => getSettings().allowPlainSudoPassword === true,
@@ -2691,11 +2694,22 @@ registerStorageRoutes(app, {
 });
 
 // CPU clock cap (the cppc_cpufreq limit on every core), same privilege model and limiters as the GPU cap.
-registerCpuClockRoutes(app, {
-  manager: new CpuClockManager(),
+// One manager for the fleet batch and the per-unit routes, so it can serialise work per Spark.
+const cpuClockManager = new CpuClockManager();
+
+registerCpuClockFleetRoute(app, {
+  manager: cpuClockManager,
   registry,
   recordEvent,
-  allowRead: (req) => allowTest(principalKey(req)),
+  allowChange: (req) => allowDestructive(principalKey(req)) && allowGlobalDestructive(clientKey(req)),
+  rejectLimited,
+});
+
+registerCpuClockRoutes(app, {
+  manager: cpuClockManager,
+  registry,
+  recordEvent,
+  allowRead: (req) => allowClockRead(principalKey(req)),
   allowChange: (req) => allowDestructive(principalKey(req)) && allowGlobalDestructive(clientKey(req)),
   rejectLimited,
 });

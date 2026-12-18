@@ -49,7 +49,7 @@
   },
   "gpuClock": {
     "title": "GPU 频率上限",
-    "help": "统一设置所有 Spark 的 GPU 图形频率上限（nvidia-smi -lgc）：选择全速运行或 1800–2400 MHz，保存时应用。离线或没有 GPU 的设备会跳过并报告。",
+    "help": "统一设置所有 Spark 的 GPU 图形频率上限（nvidia-smi -lgc）：选择全速运行、1500 MHz 或 1800–2400 MHz，保存时应用。离线或没有 GPU 的设备会跳过并报告。",
     "reading": "正在读取设备群状态…",
     "unknown": "目前没有设备报告其频率，请重新打开设置重试。",
     "nowMixed": "当前频率不一致：{{caps}}{{unreadable}}",
@@ -77,6 +77,33 @@
     "nothingUnlocked": "未发生更改，{{total}} 台设备中有 0 台解除频率限制{{skipped}}",
     "nothingCapped": "未发生更改，{{total}} 台设备中有 0 台设置频率上限{{skipped}}",
     "resultFull": "全速运行 — 已应用于 {{count}}/{{total}} 台设备{{skipped}}{{persistence}}",
+    "resultCapped": "频率上限设为 {{mhz}} MHz — 已应用于 {{count}}/{{total}} 台设备{{skipped}}{{persistence}}"
+  },
+  "cpuClock": {
+    "title": "CPU 频率上限",
+    "help": "统一设置所有 Spark 的 CPU 频率上限：选择全速运行或 1600–3400 MHz，保存时应用。无法设置 CPU 频率上限的设备会跳过并报告。",
+    "reading": "正在读取设备群状态…",
+    "unknown": "目前没有设备报告其 CPU 频率，请重新打开设置重试。",
+    "nowMixed": "当前频率不一致：{{caps}}{{unreadable}}",
+    "nowFull_one": "当前 {{count}} 台设备全速运行{{unreadable}}",
+    "nowFull_other": "当前 {{count}} 台设备全速运行{{unreadable}}",
+    "nowCapped_one": "当前 {{count}} 台设备的频率上限为 {{mhz}} MHz{{unreadable}}",
+    "nowCapped_other": "当前 {{count}} 台设备的频率上限为 {{mhz}} MHz{{unreadable}}",
+    "unreadable": "，{{count}} 台无法读取",
+    "states": "CPU 频率上限选项",
+    "fullCapacity": "全速运行",
+    "fullCapacityState": "全速运行",
+    "frequency": "{{mhz}} MHz",
+    "keepAfterReboot": "重启后保持 — 所选状态也会在每台设备上安装启动服务",
+    "pending": "尚未应用，请点击“保存”以更改所有设备。",
+    "applying": "正在应用…",
+    "requestFailed": "CPU 频率设置请求失败",
+    "skipped": "，已跳过 {{count}} 台",
+    "skippedReason": "{{id}}：已跳过 — {{reason}}",
+    "kept": " — 重启后保持",
+    "incomplete": "没有设备完整执行所请求的更改，部分更改可能已生效{{skipped}}",
+    "nothingChanged": "{{total}} 台设备均未发生更改{{skipped}}",
+    "resultFull": "全速运行 — 已应用于 {{count}}/{{total}} 台设备{{skipped}}",
     "resultCapped": "频率上限设为 {{mhz}} MHz — 已应用于 {{count}}/{{total}} 台设备{{skipped}}{{persistence}}"
   }
 }

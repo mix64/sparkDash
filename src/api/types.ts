@@ -341,6 +341,12 @@ export type CpuClockStatus =
       };
     };
 
+/** POST /api/sparks/cpu-clock-all: per-unit outcome of a fleet-wide cap or reset. */
+export type FleetCpuClockResult =
+  | { id: string; ok: true; capMHz: number | null; persist: boolean }
+  | { id: string; ok: true; supported: false; reason: string }
+  | { id: string; ok: false; error: string };
+
 /** One health finding for a Spark (server rules in server/health/HealthEvaluator.js). */
 export interface HealthFinding {
   id: "thermal" | "low-power" | "memory" | "xid" | "oom" | "link-speed" | "roce-link" | "roce-loss" | "roce-pressure";

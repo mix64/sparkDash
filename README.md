@@ -944,10 +944,10 @@ Cron persistence also requires the exact NVIDIA cap command to work **without a 
 sparky ALL=(root) NOPASSWD: /usr/bin/nvidia-smi ^-lgc 0,[0-9]+$, /usr/bin/nvidia-smi -rgc
 ```
 
-On older sudo, list the exact commands instead (the commas inside an argument are escaped). The Settings presets are 1800 to 2400 MHz in 100 MHz steps; a custom value from **Edit unit** needs its own line:
+On older sudo, list the exact commands instead (the commas inside an argument are escaped). The Settings presets are 1500 MHz, and 1800 to 2400 MHz in 100 MHz steps; a custom value from **Edit unit** needs its own line:
 
 ```
-sparky ALL=(root) NOPASSWD: /usr/bin/nvidia-smi -lgc 0\,1800, /usr/bin/nvidia-smi -lgc 0\,1900, /usr/bin/nvidia-smi -lgc 0\,2000, /usr/bin/nvidia-smi -lgc 0\,2100, /usr/bin/nvidia-smi -lgc 0\,2200, /usr/bin/nvidia-smi -lgc 0\,2300, /usr/bin/nvidia-smi -lgc 0\,2400, /usr/bin/nvidia-smi -rgc
+sparky ALL=(root) NOPASSWD: /usr/bin/nvidia-smi -lgc 0\,1500, /usr/bin/nvidia-smi -lgc 0\,1800, /usr/bin/nvidia-smi -lgc 0\,1900, /usr/bin/nvidia-smi -lgc 0\,2000, /usr/bin/nvidia-smi -lgc 0\,2100, /usr/bin/nvidia-smi -lgc 0\,2200, /usr/bin/nvidia-smi -lgc 0\,2300, /usr/bin/nvidia-smi -lgc 0\,2400, /usr/bin/nvidia-smi -rgc
 ```
 
 Use the path `command -v nvidia-smi` prints for that user. Both forms were checked against sudo 1.9.17: `-lgc 0,1800` and `-rgc` run without a password, while `-lgc 0,1800 -q`, `-lgc 0,18x0`, `-lgc 300,1800` and `-rgc -i 0` ask for one. The status check asks `sudo -l nvidia-smi -lgc 0,2400`, which both forms allow. The `@reboot` job runs the same `sudo -n nvidia-smi -lgc 0,MAX` line, so the same rule covers it.
@@ -956,7 +956,7 @@ The current value is shown on the unit: `cap 1800 MHz` under the SM clock on the
 
 ### Cap the whole fleet at once
 
-**Settings → GPU clock cap** is the same control for every unit, shown as the states a Spark can be in: **Full capacity** (no cap) and **1800–2400 MHz** in 100 MHz steps. The state every Spark is on is marked; picking another only selects it — **Save** applies the picked state to every unit first, and stores settings only when that operation succeeds. Units already changed are not rolled back when another refuses. A mixed fleet marks nothing. The list stops at 1800 so a cap cannot silently underclock below the range the fleet runs at. **Keep after reboot** installs a boot hook on each unit — the systemd service where `NOPASSWD: ALL` reaches `systemctl` and `install`, an `@reboot` cron job where only the `nvidia-smi` commands are granted: where every unit that answered can keep the cap the tick starts on, and where none can it is disabled with that reason, leaving the cap until the next reboot. **Full capacity** removes the cap everywhere (`nvidia-smi -rgc` plus both hooks and the marker) and asks for no confirmation.
+**Settings → GPU clock cap** is the same control for every unit, shown as the states a Spark can be in: **Full capacity** (no cap), **1500 MHz**, and **1800–2400 MHz** in 100 MHz steps. The state every Spark is on is marked; picking another only selects it — **Save** applies the picked state to every unit first, and stores settings only when that operation succeeds. Units already changed are not rolled back when another refuses. A mixed fleet marks nothing. 1500 is the low-power choice, below the range the fleet normally runs at; any other value is set per unit in **Edit unit**. **Keep after reboot** installs a boot hook on each unit — the systemd service where `NOPASSWD: ALL` reaches `systemctl` and `install`, an `@reboot` cron job where only the `nvidia-smi` commands are granted: where every unit that answered can keep the cap the tick starts on, and where none can it is disabled with that reason, leaving the cap until the next reboot. **Full capacity** removes the cap everywhere (`nvidia-smi -rgc` plus both hooks and the marker) and asks for no confirmation.
 
 It runs each unit's own change in turn through the same path as the per-unit dialog, so the sudo requirements above apply unchanged — including that **Keep after reboot** needs a boot hook on each unit; one unit failing does not stop the others, and the row reports the per-unit outcome (`3 of 4 units, 1 skipped`) plus which hook each unit took (`kept after reboot by the boot service` / `by the @reboot cron job`) instead of a bare success. A unit that cannot take a cap at all — a host, a Windows or Mac unit, a box without `nvidia-smi` — is reported as skipped, not as an error; but a fleet where every unit was skipped changed nothing, so the answer is `success: false` with `applied: 0` and the row says `Nothing changed`. The whole batch has a three-minute budget: units not reached by then are reported as not attempted. API: `POST /api/sparks/gpu-clock-all` with `{ maxMHz, persist? }`, or `{ reset: true }` to clear it everywhere; the answer is `{ success, applied, results }`.
 
@@ -998,6 +998,8 @@ makes a stale marker disappear after a reboot, when the lock is gone too.
 - **Keep after reboot** installs `spark-cpu-clock-limit.service`, a oneshot unit whose `ExecStart` writes the cap and whose `ExecStop` puts every core's stock ceiling back. Switching it off removes the unit.
 - **Remove limit** removes the service and copies each core's `cpuinfo_max_freq` back into that limit file.
 - The value shown is read back from the limit file (world-readable), so a cap set by anything else shows too. Where `max_perf` exists, `scaling_max_freq` is not written: there it changes reported clocks only.
+
+**Settings → CPU clock cap** does it for every Spark at once: Full capacity or 1600–3400 MHz, applied by **Save** with the same rules as the GPU row above it. Units without a CPU clock limit, hosts, NAS, Windows and Mac units are skipped and reported. API: `POST /api/sparks/cpu-clock-all` with `{ maxMHz, persist? }` or `{ reset: true }`; the answer is `{ success, applied, results }`.
 
 API: `GET|PUT|DELETE /api/sparks/:id/cpu-clock` (`maxMHz`, `persist`, optional `sudoPassword`) and `GET /api/sparks/:id/cpu-clock/command?action=apply&maxMHz=2000&persist=1` (or `action=reset`).
 
@@ -1174,6 +1176,7 @@ sparkDash/
 | GET · PUT · DELETE | `/api/sparks/:id/gpu-clock` | GPU clock cap on a Spark unit: status, apply (`maxMHz`, `persist`), remove (see [GPU clock cap](#gpu-clock-cap)) |
 | POST | `/api/sparks/gpu-clock-all` | GPU clock cap on every Spark at once: `{ maxMHz, persist? }`, or `{ reset: true }`; one result per unit (see [GPU clock cap](#gpu-clock-cap)) |
 | GET · PUT · DELETE | `/api/sparks/:id/cpu-clock` | CPU clock cap on a Spark unit: status, apply (`maxMHz`, `persist`), remove (see [CPU clock cap](#cpu-clock-cap)) |
+| POST | `/api/sparks/cpu-clock-all` | CPU clock cap on every Spark at once: `{ maxMHz, persist? }`, or `{ reset: true }`; one result per unit (see [CPU clock cap](#cpu-clock-cap)) |
 | GET · PUT | `/api/sparks/:id/gpu-power` | Per-card power limit on a Linux GPU host: status, set (`limits: [{ uuid, watts }]`, `persist`, optional `sudoPassword`) (see [GPU power limit](#gpu-power-limit)) |
 | POST | `/api/sparks/:id/shutdown` · `/wake` · `/api/sparks/shutdown-all` · `/wake-all` | Power controls (see [Power controls](#power-controls-shutdown--wake-on-lan)) |
 | POST | `/api/sparks/:id/refresh/:domain` | Re-poll one domain now (`storage` or `llm` only) |

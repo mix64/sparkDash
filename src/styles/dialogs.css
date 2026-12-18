@@ -1843,7 +1843,7 @@
   background: var(--color-success);
 }
 
-/* Fleet-wide GPU clock cap (Settings). */
+/* Fleet-wide GPU and CPU clock caps (Settings). */
 .set-fleetcap {
   display: flex;
   flex-direction: column;

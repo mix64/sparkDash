@@ -196,6 +196,22 @@ describe("FleetGpuClock", () => {
     expect(ref.current!.pending()).toBe(true);
   });
 
+  it("offers 1500 MHz below the 1800–2400 steps, and Save sends it", async () => {
+    const ref = { current: null as FleetGpuClockApi | null };
+    const { container } = render(<FleetGpuClock apiRef={ref} />);
+    await settle();
+    expect([...container.querySelectorAll(".set-fleetcap__presets button")].map((el) => el.textContent)).toEqual([
+      "Full capacity", "1500 MHz", "1800 MHz", "1900 MHz", "2000 MHz", "2100 MHz", "2200 MHz", "2300 MHz", "2400 MHz",
+    ]);
+    setApi.mockResolvedValue(done([
+      { id: "spark1", ok: true, capMHz: 1500, persistKind: "unit" },
+      { id: "spark2", ok: true, capMHz: 1500, persistKind: "unit" },
+    ]));
+    await click(byText(container, "1500 MHz"));
+    expect(await applyPicked(ref)).toBe(true);
+    expect(setApi).toHaveBeenCalledWith(1500, true);
+  });
+
   it("marks the cap every Spark shares, and a pick only selects until Save applies it", async () => {
     const ref = { current: null as FleetGpuClockApi | null };
     const told: boolean[] = [];

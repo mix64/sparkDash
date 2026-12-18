@@ -18,6 +18,7 @@ import type {
   InferenceActivity,
   HermesBatchUpdateResponse,
   CpuClockStatus,
+  FleetCpuClockResult,
   GpuClockStatus,
   FleetGpuClockResult,
   GpuPowerStatus,
@@ -968,6 +969,22 @@ export function resetCpuClock(id: string, sudoPassword?: string): Promise<{ succ
   return apiFetch(`/api/sparks/${encodeURIComponent(id)}/cpu-clock`, {
     method: "DELETE",
     ...(sudoPassword ? { body: JSON.stringify({ sudoPassword }) } : {}),
+  });
+}
+
+/** POST /api/sparks/cpu-clock-all: cap every Spark's CPU clock. */
+export function setFleetCpuClock(maxMHz: number, persist: boolean): Promise<{ success: boolean; applied: number; results: FleetCpuClockResult[] }> {
+  return apiFetch("/api/sparks/cpu-clock-all", {
+    method: "POST",
+    body: JSON.stringify({ maxMHz, persist }),
+  });
+}
+
+/** POST /api/sparks/cpu-clock-all: remove the cap and the boot service on every Spark. */
+export function resetFleetCpuClock(): Promise<{ success: boolean; applied: number; results: FleetCpuClockResult[] }> {
+  return apiFetch("/api/sparks/cpu-clock-all", {
+    method: "POST",
+    body: JSON.stringify({ reset: true }),
   });
 }
 

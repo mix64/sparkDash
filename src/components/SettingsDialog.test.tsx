@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  fetchCpuClock,
   fetchGpuClock,
   fetchSettings,
   fetchSparks,
   resetFleetGpuClock,
+  setFleetCpuClock,
   setFleetGpuClock,
   updateSettings,
 } from "../api/client";
-import type { GpuClockStatus, Settings, SparkConfig } from "../api/types";
+import type { CpuClockStatus, GpuClockStatus, Settings, SparkConfig } from "../api/types";
 import { SettingsDialog } from "./SettingsDialog";
 import packageJson from "../../package.json";
 import { cleanupRenders, flush, render } from "../testing/render";
@@ -19,6 +21,9 @@ vi.mock("../api/client", () => ({
   fetchGpuClock: vi.fn(),
   setFleetGpuClock: vi.fn(),
   resetFleetGpuClock: vi.fn(),
+  fetchCpuClock: vi.fn(),
+  setFleetCpuClock: vi.fn(),
+  resetFleetCpuClock: vi.fn(),
 }));
 
 const SETTINGS: Settings = {
@@ -62,6 +67,16 @@ const READY: GpuClockStatus = {
   cron: { installed: false, clocks: null, failed: false },
 };
 
+const CPU_READY: CpuClockStatus = {
+  supported: true,
+  hwMaxMHz: 3900,
+  hwMinMHz: 1378,
+  capMHz: 2000,
+  control: "scaling_max_freq",
+  sudo: "yes",
+  service: { installed: true, capMHz: 2000, enabled: "enabled", active: "active" },
+};
+
 const settle = async () => {
   for (let i = 0; i < 6; i += 1) await flush();
 };
@@ -72,7 +87,7 @@ const byText = (c: HTMLElement, text: string) => {
   return button;
 };
 
-describe("SettingsDialog fleet GPU clock and Save", () => {
+describe("SettingsDialog fleet clocks and Save", () => {
   beforeEach(() => {
     vi.mocked(fetchSettings).mockReset().mockResolvedValue(SETTINGS);
     vi.mocked(updateSettings).mockReset().mockResolvedValue(SETTINGS);
@@ -84,6 +99,8 @@ describe("SettingsDialog fleet GPU clock and Save", () => {
     });
     vi.mocked(fetchGpuClock).mockReset().mockResolvedValue(READY);
     vi.mocked(setFleetGpuClock).mockReset();
+    vi.mocked(fetchCpuClock).mockReset().mockResolvedValue(CPU_READY);
+    vi.mocked(setFleetCpuClock).mockReset();
   });
   afterEach(() => cleanupRenders());
 
@@ -295,5 +312,44 @@ describe("SettingsDialog fleet GPU clock and Save", () => {
     await settle();
     expect(resetFleetGpuClock).toHaveBeenCalledTimes(1);
     expect(updateSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies a CPU pick on its own, and saves nothing while a unit refuses it", async () => {
+    const onClose = vi.fn();
+    const { container } = render(<SettingsDialog open onClose={onClose} onSaved={vi.fn()} />);
+    await settle();
+    const save = container.querySelector(".modal-sheet__footer .btn--primary") as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    // 2600 MHz is offered by the CPU row only.
+    byText(container, "2600 MHz").click();
+    await settle();
+    expect(save.disabled).toBe(false);
+
+    vi.mocked(setFleetCpuClock).mockResolvedValue({
+      success: false, applied: 1,
+      results: [
+        { id: "spark1", ok: true, capMHz: 2600, persist: true },
+        { id: "spark2", ok: false, error: "ssh down" },
+      ],
+    });
+    save.click();
+    await settle();
+    expect(setFleetCpuClock).toHaveBeenCalledWith(2600, true);
+    expect(setFleetGpuClock).not.toHaveBeenCalled();
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(save.disabled).toBe(false);
+
+    vi.mocked(setFleetCpuClock).mockResolvedValue({
+      success: true, applied: 2,
+      results: [
+        { id: "spark1", ok: true, capMHz: 2600, persist: true },
+        { id: "spark2", ok: true, capMHz: 2600, persist: true },
+      ],
+    });
+    save.click();
+    await settle();
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

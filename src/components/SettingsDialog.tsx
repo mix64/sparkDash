@@ -13,6 +13,7 @@ import { XIcon } from "./ui/icons";
 import { SettingRow, ToggleRow } from "./SettingRows";
 import { AlertsDialog } from "./AlertsDialog";
 import { BrowserAlertsSettings } from "./BrowserAlertsSettings";
+import { FleetCpuClock, type FleetCpuClockApi } from "./FleetCpuClock";
 import { FleetGpuClock, type FleetGpuClockApi } from "./FleetGpuClock";
 import { LanguageSelector } from "./LanguageSelector";
 import "../styles/dialogs.css";
@@ -177,6 +178,8 @@ export function SettingsDialog({ open, onClose, onSaved, onOpenHarness, section 
   // The GPU clock row applies through Save, so a pick there is unsaved work too.
   const fleetClock = useRef<FleetGpuClockApi | null>(null);
   const [fleetClockPending, setFleetClockPending] = useState(false);
+  const fleetCpuClock = useRef<FleetCpuClockApi | null>(null);
+  const [fleetCpuClockPending, setFleetCpuClockPending] = useState(false);
   const [theme, setTheme] = useState<ThemeId>(readTheme);
   const [tokenSet, setTokenSet] = useState(() => getToken() !== "");
   const [showAlerts, setShowAlerts] = useState(false);
@@ -299,7 +302,8 @@ export function SettingsDialog({ open, onClose, onSaved, onOpenHarness, section 
       // Hardware first: Save is the only thing that changes a clock, and a unit
       // that refuses it must not leave the settings half-saved behind.
       if (fleetClockPending && !(await fleetClock.current?.apply())) return;
-      // The settings write remains unsaved work even when only the GPU changed.
+      if (fleetCpuClockPending && !(await fleetCpuClock.current?.apply())) return;
+      // The settings write remains unsaved work even when only a clock changed.
       // Keep it retryable if it fails after the hardware choice has been cleared.
       setDirty(true);
       const result = await updateSettings(settings);
@@ -820,6 +824,13 @@ export function SettingsDialog({ open, onClose, onSaved, onOpenHarness, section 
           >
             <FleetGpuClock apiRef={fleetClock} onPendingChange={setFleetClockPending} />
           </SettingRow>
+          <SettingRow
+            title={t("cpuClock.title")}
+            help={t("cpuClock.help")}
+            stack
+          >
+            <FleetCpuClock apiRef={fleetCpuClock} onPendingChange={setFleetCpuClockPending} />
+          </SettingRow>
 
           {/* Outside the settings block: a rejected token is exactly when settings fail to load. */}
           <SettingRow
@@ -874,7 +885,7 @@ export function SettingsDialog({ open, onClose, onSaved, onOpenHarness, section 
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving || !settings || !(dirty || fleetClockPending)}
+              disabled={saving || !settings || !(dirty || fleetClockPending || fleetCpuClockPending)}
               className="btn btn--primary"
             >
               {saving ? t("dialog.saving") : t("dialog.save")}
