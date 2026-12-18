@@ -210,7 +210,7 @@
   "ui.simple.sparkModel": "The model on this DGX Spark",
   "ui.text.port": "Port",
   "ui.simple.llmPort": "LLM port to test",
-  "ui.simple.noModel": "No model is answering on this port right now. Start one from the Spark's Models panel first, or switch to a custom URL.",
+  "ui.simple.noModel": "No model is answering on this port right now. Start one from the Models page first, or switch to a custom URL.",
   "ui.simple.readyRuns": "Ready-made runs",
   "ui.simple.customApplied": "Custom settings are applied.",
   "ui.simple.reviewAdvanced": "Review them in Advanced",

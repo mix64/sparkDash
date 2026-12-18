@@ -209,7 +209,7 @@
   "ui.simple.sparkModel": "The model on this DGX Spark",
   "ui.text.port": "Port",
   "ui.simple.llmPort": "LLM port to test",
-  "ui.simple.noModel": "現在、このポートで応答しているモデルはありません。まず Spark の Models パネルからモデルを起動するか、カスタム URL に切り替えてください。",
+  "ui.simple.noModel": "現在、このポートで応答しているモデルはありません。まず Models ページからモデルを起動するか、カスタム URL に切り替えてください。",
   "ui.simple.readyRuns": "Ready-made runs",
   "ui.simple.customApplied": "カスタム設定が適用されました。",
   "ui.simple.reviewAdvanced": "Review them in Advanced",

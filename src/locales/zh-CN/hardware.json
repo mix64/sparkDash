@@ -370,6 +370,8 @@
   "models.edit": "编辑",
   "models.removeTitle": "从列表移除",
   "models.models": "模型",
+  "models.pageDescription": "启动、停止和切换每台设备上登记的模型。每张卡片对应一台设备；添加包含 start.sh 和 stop.sh 的目录即可新增模型。",
+  "models.pageEmpty": "还没有可以运行模型启动脚本的设备（Windows 电脑和 NAS 不支持）。",
   "models.cancelStop": "取消停止脚本",
   "models.stopWatchingHelp": "停止查看。脚本继续在 Spark 上运行。",
   "models.cancel": "取消",

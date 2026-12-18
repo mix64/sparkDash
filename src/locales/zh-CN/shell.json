@@ -1,6 +1,7 @@
 {
   "nav": {
     "overview": "总览",
+    "models": "模型",
     "tokens": "Token 总量",
     "cost": "成本对比",
     "energy": "集群能耗",

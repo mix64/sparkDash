@@ -350,6 +350,8 @@
   "models.edit": "Edit",
   "models.removeTitle": "Remove from list",
   "models.models": "Models",
+  "models.pageDescription": "各ユニットに登録したモデルを起動・停止・切り替えします。カードはユニットごとで、モデルは start.sh と stop.sh のあるフォルダを追加して登録します。",
+  "models.pageEmpty": "モデルを起動できるユニットがまだありません（Windows PC と NAS は対象外です）。",
   "models.cancelStop": "Cancel the stop script",
   "models.stopWatchingHelp": "監視を停止します。スクリプトはSpark上で実行され続けます。",
   "models.cancel": "Cancel",

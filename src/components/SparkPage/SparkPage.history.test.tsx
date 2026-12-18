@@ -35,12 +35,13 @@ beforeEach(() => {
 });
 
 describe("SparkPage History panel", () => {
-  it("places one Models control surface on an agent Mac", async () => {
-    const spark = { ...makeSpark(), kind: "mac" as const, macTransport: "agent" as const };
-    const { container } = render(<SparkPage spark={spark} temperatureUnit="celsius" />);
-    await flush();
-    expect(container.querySelectorAll('[data-testid="models"]')).toHaveLength(1);
-    expect(container.textContent).not.toContain("Runtime launcher");
+  it("leaves model launchers to the Models page, on a Spark and on an agent Mac", async () => {
+    for (const spark of [makeSpark(), { ...makeSpark(), kind: "mac" as const, macTransport: "agent" as const }]) {
+      const { container } = render(<SparkPage spark={spark} temperatureUnit="celsius" />);
+      await flush();
+      expect(container.querySelectorAll('[data-testid="models"]')).toHaveLength(0);
+      expect(container.textContent).not.toContain("Runtime launcher");
+    }
   });
   it("is absent while the setting is off — the page is unchanged", async () => {
     const { container } = render(<SparkPage spark={makeSpark()} temperatureUnit="celsius" />);

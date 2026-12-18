@@ -208,6 +208,8 @@ interface RuntimeLauncherProps {
   metricsRuntimes?: MacRuntime[] | null;
   agentOnline?: boolean | null;
   className?: string;
+  /** Panel title; defaults to "Models" (the Models page titles each panel with its unit's name). */
+  title?: string;
   load?: Load;
   start?: Act;
   stop?: (sparkId: string, runtime: string) => Promise<RuntimeControlView>;
@@ -222,6 +224,7 @@ function RuntimeLauncherForNode({
   metricsRuntimes,
   agentOnline,
   className,
+  title,
   load = fetchRuntimeControl,
   start = startMacRuntime,
   stop = stopMacRuntime,
@@ -534,7 +537,7 @@ function RuntimeLauncherForNode({
         : null;
 
   return (
-    <Panel title={t("macRuntime.models")} icon={<BotIcon className="h-4 w-4" />} className={`panel-runtime-launcher ${className || ""}`}>
+    <Panel title={title ?? t("macRuntime.models")} icon={<BotIcon className="h-4 w-4" />} className={`panel-runtime-launcher ${className || ""}`}>
       <div className="flex flex-col gap-2" data-testid="runtime-launcher">
         <p
           className={`text-[12px] ${status?.state === "denied" ? "text-danger" : status?.state === "unavailable" || serving === null ? "text-warning" : "text-text"}`}

@@ -42,7 +42,7 @@
     "workerTitle": "{{name}} 是工作节点",
     "workerBody": "，它自身不提供 LLM，因此无法在此运行。下方的已保存运行仍可查看。",
     "unreachableTitle": "端口 {{port}} 没有可访问的 LLM。",
-    "unreachableBody": "请在此 Spark 上启动模型（其页面的模型面板），检查设置中的 LLM 端口，或改用远程目标。下方的已保存运行仍可查看。",
+    "unreachableBody": "请在此 Spark 上启动模型（“模型”页面），检查设置中的 LLM 端口，或改用远程目标。下方的已保存运行仍可查看。",
     "remoteHint": "按需端点：在开始运行前不会进行探测。远程节点使用局域网 HTTP；若服务器只监听 127.0.0.1，则使用到回环地址的 SSH 隧道。"
   },
   "switcher": { "aria": "基准测试类型" },

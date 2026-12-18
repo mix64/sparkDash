@@ -1237,7 +1237,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: var(--sp-gap);
-  /* Cards of one row share a height (Models is the tall one). */
+  /* Cards of one row share a height. */
   align-items: stretch;
 }
 

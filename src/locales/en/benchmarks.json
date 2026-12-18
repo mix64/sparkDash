@@ -42,7 +42,7 @@
     "workerTitle": "{{name}} is a worker",
     "workerBody": " and serves no LLM of its own, so nothing can run here. Saved runs below are still readable.",
     "unreachableTitle": "No reachable LLM on port {{port}}.",
-    "unreachableBody": "Start a model on this Spark (Models panel on its page), check the LLM port in its settings, or switch the target to Remote. Saved runs below are still readable.",
+    "unreachableBody": "Start a model on this Spark (Models page), check the LLM port in its settings, or switch the target to Remote. Saved runs below are still readable.",
     "remoteHint": "On-demand endpoint: nothing is probed until you run. Remote units use LAN HTTP, or an SSH tunnel to loopback if the server only listens on 127.0.0.1."
   },
   "switcher": { "aria": "Benchmark type" },

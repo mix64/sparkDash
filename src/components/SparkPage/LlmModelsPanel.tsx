@@ -170,17 +170,24 @@ type Confirm =
  * Agent Macs use the authenticated profile catalog. Other hosts use registered
  * start/stop scripts and their SSH output watcher.
  */
-export function LlmModelsPanel(props: { spark: SparkSnapshot; className?: string }) {
+interface LlmModelsPanelProps {
+  spark: SparkSnapshot;
+  className?: string;
+  /** Panel title; defaults to "Models" (the Models page titles each panel with its unit's name). */
+  title?: string;
+}
+
+export function LlmModelsPanel(props: LlmModelsPanelProps) {
   // Keyed by Spark: the page is reused when switching Sparks, and none of this state belongs to the next one.
   if (props.spark.kind === "mac" && props.spark.macTransport === "agent") {
     return <RuntimeLauncher key={props.spark.id} sparkId={props.spark.id}
       metricsRuntimes={props.spark.metrics.runtimes} agentOnline={props.spark.metrics.agentOnline}
-      className={props.className} />;
+      className={props.className} title={props.title} />;
   }
   return <LlmModelsPanelFor key={props.spark.id} {...props} />;
 }
 
-function LlmModelsPanelFor({ spark, className }: { spark: SparkSnapshot; className?: string }) {
+function LlmModelsPanelFor({ spark, className, title }: LlmModelsPanelProps) {
   const { t } = useTranslation("hardware");
   const sparkId = spark.id;
   const [launchers, setLaunchers] = useState<LlmLauncher[]>([]);
@@ -505,7 +512,7 @@ function LlmModelsPanelFor({ spark, className }: { spark: SparkSnapshot; classNa
 
   return (
     <Panel
-      title={t("models.models")}
+      title={title ?? t("models.models")}
       icon={<BotIcon className="h-4 w-4" />}
       className={className}
       actions={

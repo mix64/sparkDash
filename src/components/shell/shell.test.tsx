@@ -65,6 +65,30 @@ describe("AppSidebar", () => {
     expect(quality?.className).toContain("is-active");
   });
 
+  it("puts Models right under Overview in Workspace and opens the Models page", () => {
+    const onSelect = vi.fn();
+    const { container } = render(
+      <AppSidebar
+        sparks={[]}
+        activeId="__models__"
+        onSelect={onSelect}
+        onAdd={() => {}}
+        onOpenSettings={() => {}}
+        onOpenSearch={() => {}}
+        connected
+      />
+    );
+    const workspace = [...container.querySelectorAll(".rail-label")].find((n) => n.textContent === "Workspace")!.nextElementSibling!;
+    const links = [...workspace.querySelectorAll<HTMLAnchorElement>("a.rail-item")];
+    expect(links.slice(0, 2).map((a) => a.textContent)).toEqual(["Overview", "Models"]);
+    const models = links[1];
+    expect(models.getAttribute("href")).toBe("/models");
+    expect(models.className).toContain("is-active");
+    expect(models.getAttribute("aria-current")).toBe("page");
+    act(() => models.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })));
+    expect(onSelect).toHaveBeenCalledWith("__models__");
+  });
+
   it("lists every Spark, marks the active one and shows an off label for offline units", () => {
     const sparks = [makeSpark("a"), makeSpark("b", false)];
     const { container } = render(
@@ -305,7 +329,7 @@ describe("MobileTabBar sheet", () => {
     expect(props.onSelect).toHaveBeenCalledWith(TRAINING_ID);
   });
 
-  it("Stats opens Token totals, Fleet energy, Temps, Activity and Storage; Sparks lists Storage under Benchs & Tools; Showcase follows Prefill", () => {
+  it("Stats opens Models, Token totals, Fleet energy, Temps, Activity and Storage; Sparks lists Storage under Benchs & Tools; Showcase follows Prefill", () => {
     const onSelect = vi.fn();
     const { container } = render(
       <MobileTabBar sparks={[makeSpark("a")]} activeId={null} onSelect={onSelect} onAdd={() => {}} onOpenSettings={() => {}} />
@@ -314,7 +338,7 @@ describe("MobileTabBar sheet", () => {
     expect(tab("Search")).toBeUndefined();
     act(() => tab("Stats").click());
     let names = [...document.querySelectorAll(".sheet .rail-item__name")].map((n) => n.textContent);
-    expect(names).toEqual(["Token totals", "Cost compare", "Fleet energy", "Temps", "Activity", "Storage"]);
+    expect(names).toEqual(["Models", "Token totals", "Cost compare", "Fleet energy", "Temps", "Activity", "Storage"]);
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });

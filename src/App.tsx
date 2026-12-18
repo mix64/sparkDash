@@ -54,12 +54,14 @@ import {
   ExpandIcon,
   KeyIcon,
   DiskIcon,
+  BoxIcon,
 } from "./components/ui/icons";
 import { ConnectionBanner } from "./components/ui/ConnectionBanner";
 import { ErrorBanner } from "./components/ui/ErrorBanner";
 import {
   ACTIVITY_ID,
   STORAGE_ID,
+  MODELS_ID,
   SHOWCASE_ID,
   ENERGY_ID,
   OVERVIEW_ID,
@@ -86,6 +88,7 @@ import { EnergyPage } from "./components/EnergyPage/EnergyPage";
 import { TempsPage } from "./components/TempsPage/TempsPage";
 import { ActivityPage } from "./components/ActivityPage/ActivityPage";
 import { StoragePage } from "./components/StoragePage/StoragePage";
+import { ModelsPage } from "./components/ModelsPage/ModelsPage";
 import { BenchPage } from "./components/bench/BenchPage";
 import { BENCH_SPARK_KEY, NAV_BENCH_TYPES } from "./components/bench/benchCatalog";
 import type { AuthMode, Settings, SparkSnapshot } from "./api/types";
@@ -547,6 +550,7 @@ function DashboardApp() {
       { id: "nav:overview", group: t("commands.goTo"), label: t("nav.overview"), hint: t("nav.fleet"), icon: <GridIcon className="h-4 w-4" />, keywords: "Overview home fleet", run: () => navigate(OVERVIEW_ID) },
     ];
     cmds.push(
+      { id: "nav:models", group: t("commands.goTo"), label: t("nav.models"), hint: t("commands.page"), icon: <BoxIcon className="h-4 w-4" />, keywords: "Models launchers start stop switch load model start.sh stop.sh runtime", run: () => navigate(MODELS_ID) },
       { id: "nav:tokens", group: t("commands.goTo"), label: t("nav.tokens"), hint: t("commands.page"), icon: <TokensIcon className="h-4 w-4" />, keywords: "Token totals llm tokens generated prompt cached usage", run: () => navigate(TOKENS_ID) },
       { id: "nav:llm", group: t("commands.goTo"), label: t("nav.llmServers"), hint: t("commands.page"), icon: <BotIcon className="h-4 w-4" />, keywords: "LLM servers queue prefill decode cache KV tok/s engine models", run: () => navigate(LLM_SERVERS_ID) },
       { id: "nav:cost", group: t("commands.goTo"), label: t("nav.cost"), hint: t("commands.page"), icon: <CoinsIcon className="h-4 w-4" />, keywords: "Cost compare cost price money usd dollars api hosted opus sonnet gpt gemini compare", run: () => navigate(COST_ID) },
@@ -704,6 +708,8 @@ function DashboardApp() {
                 <ActivityPage sparks={displaySparks} onSelectSpark={navigate} />
               ) : activeId === STORAGE_ID ? (
                 <StoragePage sparks={displaySparks} />
+              ) : activeId === MODELS_ID ? (
+                <ModelsPage sparks={displaySparks} />
               ) : activeId === SHOWCASE_ID ? (
                 <ShowcaseView sparks={displaySparks} />
               ) : benchType ? (

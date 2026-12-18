@@ -23,7 +23,6 @@ import { AtticPanel } from "./AtticPanel";
 import { LlmPanel } from "./LlmPanel";
 import { ComfyPanel } from "./ComfyPanel";
 import { RuntimesPanel } from "../ui/RuntimeChips";
-import { LlmModelsPanel } from "./LlmModelsPanel";
 import { RocePanel } from "./RocePanel";
 import { UnifiedMemoryPanel } from "./UnifiedMemoryPanel";
 import { HistoryPanel } from "./HistoryPanel";
@@ -161,9 +160,6 @@ export function SparkPage({
   // Everything on one page: hardware and services together (no sub-tabs).
   const view: SparkView = showServices ? "all" : "resources";
   const showSvc = showServices && view !== "resources";
-  // Agent Macs use verified runtime profiles; other units retain script launchers.
-  const modelsPanel = <LlmModelsPanel spark={spark} />;
-  const profileModels = spark.kind === "mac" && spark.macTransport === "agent";
   const { visible: visibleLlmPorts, collapsed: collapsedLlmPorts } = partitionLlmPorts(
     llmPorts,
     metrics.llm
@@ -352,7 +348,6 @@ export function SparkPage({
                 />
               )}
             </Item>
-            {profileModels && <Item order={5}>{modelsPanel}</Item>}
             {/* Mac agent transport only: what is actually serving, from the
                 node's own process/port inventory. */}
             {Array.isArray(metrics.runtimes) && (
@@ -379,8 +374,6 @@ export function SparkPage({
                 {/* Dedicated hosts and NAS units have system RAM instead of a unified pool: CPU and RAM side by side.
                     A Mac's RAM is its unified pool, already shown above (RAM only when the pool is unknown). */}
                 {(spark.kind === "host" || spark.kind === "mac" || spark.kind === "nas") && !showUnified && <RamPanel ram={metrics.ram} sparkId={spark.id} />}
-                {/* Models is the third column of the row (Windows PCs and NAS units have no launchers). */}
-                {!profileModels && spark.platform !== "windows" && spark.kind !== "nas" && modelsPanel}
               </div>
             </Item>
             {spark.kind === "nas" &&

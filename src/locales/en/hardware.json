@@ -370,6 +370,8 @@
   "models.edit": "Edit",
   "models.removeTitle": "Remove from list",
   "models.models": "Models",
+  "models.pageDescription": "Start, stop and switch the models registered on each unit. Each card is one unit; add a model with its start.sh and stop.sh folder.",
+  "models.pageEmpty": "No unit can run model launchers yet (Windows PCs and NAS units have none).",
   "models.cancelStop": "Cancel the stop script",
   "models.stopWatchingHelp": "Stop watching. The script keeps running on the Spark.",
   "models.cancel": "Cancel",

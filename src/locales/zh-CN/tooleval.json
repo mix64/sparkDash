@@ -210,7 +210,7 @@
   "ui.simple.sparkModel": "此 DGX Spark 上的模型",
   "ui.text.port": "端口",
   "ui.simple.llmPort": "要测试的 LLM 端口",
-  "ui.simple.noModel": "此端口当前没有模型响应。请先在 Spark 的模型面板启动一个模型，或切换到自定义 URL。",
+  "ui.simple.noModel": "此端口当前没有模型响应。请先在“模型”页面启动一个模型，或切换到自定义 URL。",
   "ui.simple.readyRuns": "预置运行",
   "ui.simple.customApplied": "已应用自定义设置。",
   "ui.simple.reviewAdvanced": "在高级设置中查看",
