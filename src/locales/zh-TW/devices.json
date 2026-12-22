@@ -388,5 +388,17 @@
     "port": "Mac 節點代理程式連接埠（選填）",
     "url": "Mac 節點代理程式 URL（選填，優先於主機名稱和連接埠）",
     "help": "兩欄皆留空時，僅透過 SSH 讀取 Mac 的資料。代理程式可回報模型執行環境。部分 macOS 指標需要 root 權限，無法讀取時會顯示「無法取得」，不會顯示為 0。"
+  },
+  "cpu": {
+    "cap": "CPU clock cap",
+    "loadError": "Could not read the CPU clock cap",
+    "maximum": " (CPU maximum {{max}} MHz)",
+    "persistConfirm": "Install a system service on this unit that re-applies the cap at every boot? It runs as root through sudo.",
+    "cappedPersistent": "Capped at {{max}} MHz and kept after reboot.",
+    "removeConfirm": "Remove the CPU clock cap and its boot service from this unit?",
+    "installsService": "installs a system service",
+    "insecure": "This connection is not on https or the machine itself, so a sudo password is not typed here (it would cross the network in the clear). Open the dashboard over https or from the Spark itself, or run the change on the Spark with the command below.",
+    "writesBefore": "Writes MAX to every core’s",
+    "writesAfter": "(cores with a lower stock ceiling keep it)"
   }
 }

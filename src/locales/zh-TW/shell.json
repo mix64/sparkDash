@@ -22,7 +22,8 @@
     "showSidebarTitle": "顯示側邊欄（Ctrl+B）",
     "apiKeys": "API 金鑰",
     "training": "訓練",
-    "llmServers": "LLM 伺服器"
+    "llmServers": "LLM 伺服器",
+    "models": "Models"
   },
   "sidebar": {
     "sortable": "可排序",

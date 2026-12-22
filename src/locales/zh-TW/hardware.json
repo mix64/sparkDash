@@ -642,5 +642,9 @@
   },
   "header": {
     "noRoute": "無法連線至主機"
-  }
+  },
+  "models.pageDescription": "Start, stop and switch the models registered on each unit. Each card is one unit; add a model with its start.sh and stop.sh folder.",
+  "models.pageEmpty": "No unit can run model launchers yet (Windows PCs and NAS units have none).",
+  "launcher.modelId": "Served model ID",
+  "launcher.modelIdHelp": "Optional. Set it when several models use the same port: only the one whose ID the port reports shows as serving, and starting another one offers to stop it first."
 }

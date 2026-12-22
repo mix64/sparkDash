@@ -22,7 +22,8 @@
     "showSidebarTitle": "사이드바 표시 (Ctrl+B)",
     "apiKeys": "API Keys",
     "llmServers": "LLM 서버",
-    "training": "학습"
+    "training": "학습",
+    "models": "Models"
   },
   "sidebar": {
     "sortable": "정렬 가능",
