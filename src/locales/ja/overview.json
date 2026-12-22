@@ -1,4 +1,5 @@
 {
+  "dashboardTitle": "sparkDash — Multi-DGX Spark Monitoring Dashboard",
   "activity": {
     "title": "Recent activity",
     "live": "live",
@@ -209,13 +210,13 @@
     "workerHeadCompletedDecode": " · {{value}} last completed decode",
     "workerHeadCompletedPrefill": " · {{value}} last completed prefill (effective, incl. cached)",
     "completedDecodeRate": "{{value}} tok/s · last completions",
+    "peak": "ピーク {{watts}} W",
+    "systemPower": "システム",
+    "powerPeakScale": "このプラットフォームでは電力上限が公開されていないため、バーはダッシュボードを開いてからの最大消費電力（ピークホールド {{peak}} W、上限値ではありません）を基準に表示しています。",
     "cacheChip": "{{active}}% active · {{kept}}% kept",
     "cacheChipTitle": "共有プール {{capacity}} ポジション、リクエストごとに {{context}}、{{streams}} ストリーム；スナップショットストア {{store}}",
     "cacheStoreBytes": "{{held}} of {{budget}} bytes",
-    "cacheStoreUnreported": "not reported",
-    "peak": "ピーク {{watts}} W",
-    "systemPower": "システム",
-    "powerPeakScale": "このプラットフォームでは電力上限が公開されていないため、バーはダッシュボードを開いてからの最大消費電力（ピークホールド {{peak}} W、上限値ではありません）を基準に表示しています。"
+    "cacheStoreUnreported": "not reported"
   },
   "launcher": {
     "modelsUnavailable": "Models unavailable",
@@ -290,6 +291,7 @@
     "fleetDecode": "Fleet decode",
     "fleetPower": "Fleet power",
     "memoryInUse": "Memory in use",
+    "fleetTemp": "Fleet temp",
     "tokensLast24Hours": "Tokens in last 24 hours",
     "generatedPrefill": "generated · {{prompt}} prefill",
     "online": "Online",

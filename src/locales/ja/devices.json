@@ -59,6 +59,11 @@
       "savedRejected": "保存済みのトークンがサーバーに拒否されました。"
     }
   },
+  "macAgent": {
+    "port": "Mac node agent port (optional)",
+    "url": "Mac node agent のURLを上書き（任意 — ホストとポートより優先）",
+    "help": "両方の欄を空にすると、SSHだけでMacの情報を読み取ります。エージェントはモデルのランタイムを報告します。一部のmacOSメトリクスにはroot権限が必要です。読み取れない値は0ではなく「unavailable」と表示されます。"
+  },
   "fields": {
     "unitType": "Unit type",
     "lanIp": "LAN IP",
@@ -201,6 +206,7 @@
     "stale": "stale",
     "removeConfirm": "Remove helper {{name}}?",
     "piNoRoute": "Piは、各セッションが呼び出すエンドポイントによって配置されるため、フォルダーパスはありません。クラウドモデルを使用するセッションはカード上には表示されません。",
+    "ompNoRoute": "oh-my-pi は各セッションが呼び出すエンドポイントで配置先が決まるため、フォルダのルートはありません。クラウドモデルを使うセッションはカードに表示されません。",
     "errors": {
       "load": "Could not load helpers",
       "check": "Check failed",
@@ -220,10 +226,10 @@
       "routes": "Routes",
       "check": "Check",
       "review": "Review"
-    },
-    "ompNoRoute": "oh-my-pi は各セッションが呼び出すエンドポイントで配置先が決まるため、フォルダのルートはありません。クラウドモデルを使うセッションはカードに表示されません。"
+    }
   },
   "alerts": {
+    "ntfyPlaceholder": "https://ntfy.sh/your-topic or http://192.168.1.10/topic",
     "title": "Alert notifications",
     "addChannel": "Add channel",
     "sending": "Sending…",

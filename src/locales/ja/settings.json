@@ -47,6 +47,13 @@
     "reset": "Reset to Defaults",
     "critical": "Critical temperature (°C)"
   },
+  "healthMem": {
+    "title": "ユニファイドメモリのアラート",
+    "help": "空きユニファイドメモリがこの値（GB）を下回ると、ヘルスに警告が表示されます。アラート通知にも同じしきい値を使います。既定値は 3.0 で、重大しきい値の 1.5 GB より大きくする必要があります。",
+    "warn": "警告しきい値（GB）",
+    "reset": "既定値に戻す",
+    "resetAria": "ユニファイドメモリのアラートを既定値に戻す"
+  },
   "timeZone": {
     "title": "Time zone",
     "help": "Tokens、Energy、Activityチャートの時間境界とラベル。空欄の場合はこのブラウザ({{timeZone}})に従います。日次トークンバケットと月次エネルギー合計はUTCのままとなります。",
@@ -54,6 +61,10 @@
     "inputTitle": "Empty follows this browser ({{timeZone}})",
     "useBrowser": "Use browser",
     "unknown": "タイムゾーンが不明です。Europe/Paris をお試しください。"
+  },
+  "timeFormat": {
+    "title": "12時間表示",
+    "help": "時刻を 9:04 PM の形式で表示します。オフにすると 21:04 のような24時間表示になります。アクティビティ、グラフ、ベンチマークなどの時刻に適用されます。"
   },
   "defaultLlmPort": {
     "title": "Default LLM port",
@@ -123,6 +134,10 @@
     "memoryInUse": {
       "title": "Show Memory in use tile",
       "help": "フリートの総メモリ使用量を表示するOverviewタイル。"
+    },
+    "fleetTemp": {
+      "title": "Show Fleet temp tile",
+      "help": "オンラインのユニットの平均GPU温度を表示するOverviewのタイルです。"
     },
     "tokens24Hours": {
       "title": "Show Tokens in last 24 hours tile",
@@ -202,11 +217,11 @@
   "errors": {
     "healthTempsRange": "GPU温度の制限値は、{{min}} 〜 {{max}} °C の数値である必要があります。",
     "healthTempsOrder": "警告温度は、クリティカル温度よりも低く設定する必要があります。",
+    "healthMemRange": "ユニファイドメモリのしきい値は {{min}}〜{{max}} GB の数値で指定してください。",
+    "healthMemOrder": "ユニファイドメモリの警告しきい値は、重大しきい値の {{critical}} GB より大きくしてください。",
     "invalidTimeZone": "\"{{timeZone}}\" は認識されているタイムゾーン（例：Europe/Paris）ではありません。フィールドをクリアしてブラウザの設定に従ってください。",
     "invalidMqttUrl": "\"{{url}}\" はブローカーのURLではありません。mqtt://host:1883（または mqtts://, ws://, wss://）を使用するか、フィールドをクリアしてください。",
-    "mqttCredentials": "ブローカーのURLからユーザー名とパスワードを削除してください。ユーザー名は MQTT username に、パスワードは環境変数 SPARKDASH_MQTT_PASSWORD に入力してください。",
-    "healthMemRange": "ユニファイドメモリのしきい値は {{min}}〜{{max}} GB の数値で指定してください。",
-    "healthMemOrder": "ユニファイドメモリの警告しきい値は、重大しきい値の {{critical}} GB より大きくしてください。"
+    "mqttCredentials": "ブローカーのURLからユーザー名とパスワードを削除してください。ユーザー名は MQTT username に、パスワードは環境変数 SPARKDASH_MQTT_PASSWORD に入力してください。"
   },
   "mqtt": {
     "publishing": {
@@ -266,17 +281,6 @@
     "nothingCapped": "Nothing changed — 0 of {{total}} units capped{{skipped}}",
     "resultFull": "Full capacity — {{count}} of {{total}} units{{skipped}}{{persistence}}",
     "resultCapped": "Capped at {{mhz}} MHz — {{count}} of {{total}} units{{skipped}}{{persistence}}"
-  },
-  "healthMem": {
-    "title": "ユニファイドメモリのアラート",
-    "help": "空きユニファイドメモリがこの値（GB）を下回ると、ヘルスに警告が表示されます。アラート通知にも同じしきい値を使います。既定値は 3.0 で、重大しきい値の 1.5 GB より大きくする必要があります。",
-    "warn": "警告しきい値（GB）",
-    "reset": "既定値に戻す",
-    "resetAria": "ユニファイドメモリのアラートを既定値に戻す"
-  },
-  "timeFormat": {
-    "title": "12時間表示",
-    "help": "時刻を 9:04 PM の形式で表示します。オフにすると 21:04 のような24時間表示になります。アクティビティ、グラフ、ベンチマークなどの時刻に適用されます。"
   },
   "cpuClock": {
     "title": "CPU clock cap",
